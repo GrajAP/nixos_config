@@ -112,8 +112,11 @@ in {
     "/mnt/SSD2" = {
       device = "/dev/ssd2/vdo0";
       fsType = "xfs";
+      # Already trimmed online via "discard"; the weekly fstrim pass on VDO
+      # stalls all writes on the drive for many minutes.
       options = [
         "discard"
+        "X-fstrim.notrim"
         "nofail"
         "x-systemd.requires=ssd2-vdo-provision.service"
         "x-gvfs-show"
