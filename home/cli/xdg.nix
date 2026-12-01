@@ -64,18 +64,22 @@ in {
       # Widevine DRM (for Netflix, Spotify, etc.) is enabled via Helium-Browser-DRM-Fixer:
       # https://github.com/Du-vy/Helium-Browser-DRM-Fixer
       # which downloads and installs Widevine CDM to ~/.config/net.imput.helium/WidevineCdm/<version>.
-      "applications/helium.desktop".text = ''
-        [Desktop Entry]
-        Name=Helium
-        GenericName=Web Browser
-        Comment=Privacy-focused web browser
-        Exec=helium %U
-        Icon=helium
-        Terminal=false
-        Type=Application
-        Categories=Network;WebBrowser;
-        MimeType=text/html;x-scheme-handler/http;x-scheme-handler/https;
-      '';
+      "applications/helium.desktop" = {
+        # Helium rewrites this file itself, and a second backup would clobber the first.
+        force = true;
+        text = ''
+          [Desktop Entry]
+          Name=Helium
+          GenericName=Web Browser
+          Comment=Privacy-focused web browser
+          Exec=helium %U
+          Icon=helium
+          Terminal=false
+          Type=Application
+          Categories=Network;WebBrowser;
+          MimeType=text/html;x-scheme-handler/http;x-scheme-handler/https;
+        '';
+      };
       # Proton's web app accepts the percent-encoded mailto URI in this URL's fragment.
       "applications/proton-mail.desktop".text = ''
         [Desktop Entry]
