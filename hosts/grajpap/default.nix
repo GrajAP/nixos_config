@@ -128,6 +128,14 @@ in {
       script = ''
         flatpak remote-add --system --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
         flatpak install --system --noninteractive --or-update flathub org.vinegarhq.Sober
+        # The session exports CA bundle paths under /nix/store, which the
+        # sandbox cannot see, so every HTTPS request inside it fails.
+        flatpak override --system \
+          --unset-env=SSL_CERT_FILE \
+          --unset-env=NIX_SSL_CERT_FILE \
+          --unset-env=CURL_CA_BUNDLE \
+          --unset-env=REQUESTS_CA_BUNDLE \
+          --unset-env=NODE_EXTRA_CA_CERTS
       '';
     };
 
