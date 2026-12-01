@@ -103,8 +103,8 @@ in {
     gamemode.enable = true;
   };
 
-  systemd = {
-    services.kanata-cs2-guard = {
+  systemd.services = {
+    kanata-cs2-guard = {
       description = "Disable Kanata home-row mods while Counter-Strike 2 or Rocket League is running";
       wantedBy = ["multi-user.target"];
       after = ["kanata-internalKeyboard.service"];
@@ -118,7 +118,7 @@ in {
     };
 
     # Roblox has no native Linux client and Sober ships only on Flathub.
-    services.sober-install = {
+    sober-install = {
       description = "Install Sober (Roblox) from Flathub";
       wantedBy = ["multi-user.target"];
       wants = ["network-online.target"];
@@ -131,7 +131,7 @@ in {
       '';
     };
 
-    services.teamviewerd = {
+    teamviewerd = {
       serviceConfig = {
         Restart = lib.mkForce "always";
         RestartSec = 2;
