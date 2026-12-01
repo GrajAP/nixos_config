@@ -117,6 +117,20 @@ in {
       };
     };
 
+    # Roblox has no native Linux client and Sober ships only on Flathub.
+    services.sober-install = {
+      description = "Install Sober (Roblox) from Flathub";
+      wantedBy = ["multi-user.target"];
+      wants = ["network-online.target"];
+      after = ["network-online.target"];
+      path = [pkgs.flatpak];
+      serviceConfig.Type = "oneshot";
+      script = ''
+        flatpak remote-add --system --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
+        flatpak install --system --noninteractive --or-update flathub org.vinegarhq.Sober
+      '';
+    };
+
     services.teamviewerd = {
       serviceConfig = {
         Restart = lib.mkForce "always";
@@ -140,6 +154,7 @@ in {
       "/dev/input/by-id/usb-Cooler_Master_Technology_Inc._MK730-if02-event-kbd"
     ];
     fprintd.enable = true;
+    flatpak.enable = true;
     xserver.videoDrivers = ["amdgpu"];
     teamviewer = {
       enable = true;
