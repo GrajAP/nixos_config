@@ -351,6 +351,7 @@
       coreutils
       t3codeAppimageRun
       update
+      util-linux
     ];
     text = ''
       set -euo pipefail
@@ -369,7 +370,12 @@
       # connections fails with "Desktop secure storage is unavailable".
       export DBUS_SESSION_BUS_ADDRESS="''${DBUS_SESSION_BUS_ADDRESS:-unix:path=''${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/bus}"
 
-      if ! ${lib.getExe update}; then
+      # A nightly AppImage is ~290 MB, so a blocking refresh can hold the
+      # window back for minutes. Once one is installed, refresh in the
+      # background; the new release is used on the next launch.
+      if [[ -x "$app" ]]; then
+        setsid ${lib.getExe update} >/dev/null 2>&1 &
+      elif ! ${lib.getExe update}; then
         echo "Could not refresh T3 Code; using the newest installed version" >&2
       fi
 
