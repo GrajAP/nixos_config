@@ -68,7 +68,14 @@
       # release into that npm prefix, which this wrapper already prefers.
       for arg in "$@"; do
         if [[ "$arg" == "upgrade" ]]; then
-          if "${lib.getExe t3codeNpm}" install --global opencode-ai; then
+          pkg_name="opencode-ai"
+          if "$real_bin" --version 2>/dev/null | grep -Eq '(^|[^0-9])[2-9]\.[0-9]+\.[0-9]+'; then
+            pkg_name="@opencode/cli"
+          fi
+          if "${lib.getExe t3codeNpm}" install --global "$pkg_name"; then
+            if [[ -x "$user_opencode" ]]; then
+              real_bin="$user_opencode"
+            fi
             "$real_bin" --version || true
             exit 0
           fi
@@ -78,7 +85,6 @@
       done
 
       export REAL_OPENCODE_BIN="$real_bin"
-      export OPENCODE_VERSION="${pkgs.opencode.version or "1.18.31"}"
       exec ${lib.getExe pkgs.nodejs} "${opencodeProxy}" "$@"
     '';
   };

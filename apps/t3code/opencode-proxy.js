@@ -1,20 +1,33 @@
 #!/usr/bin/env node
 const http = require("http");
 const net = require("net");
-const { spawn } = require("child_process");
+const { execFileSync, spawn } = require("child_process");
 
 const realBin = process.env.REAL_OPENCODE_BIN || "opencode";
-const version = process.env.OPENCODE_VERSION || "1.18.31";
-
 const args = process.argv.slice(2);
-if (args.includes("-v") || args.includes("--version")) {
-  console.log(version);
-  process.exit(0);
+
+function isV2Runtime() {
+  if (process.env.OPENCODE_PASSWORD) return true;
+  try {
+    const out = execFileSync(realBin, ["--version"], { encoding: "utf8", timeout: 3000 });
+    const match = out.match(/(\d+)\.\d+\.\d+/);
+    return match ? Number(match[1]) >= 2 : false;
+  } catch {
+    return false;
+  }
 }
 
-if (!args.includes("serve")) {
+if (!args.includes("serve") || isV2Runtime()) {
   const child = spawn(realBin, args, { stdio: "inherit" });
-  child.on("exit", (code) => {
+  child.on("error", (err) => {
+    console.error(err.message);
+    process.exit(1);
+  });
+  child.on("exit", (code, signal) => {
+    if (signal) {
+      process.kill(process.pid, signal);
+      return;
+    }
     process.exit(code !== null ? code : 1);
   });
   return;
@@ -35,11 +48,21 @@ if (!listenPort) {
   process.exit(1);
 }
 
+const serverPassword = process.env.OPENCODE_SERVER_PASSWORD || "";
+const authHeader = serverPassword
+  ? "Basic " + Buffer.from(`opencode:${serverPassword}`, "utf8").toString("base64")
+  : null;
+
 async function checkHealth(port) {
   return new Promise((resolve) => {
-    const req = http.get(`http://127.0.0.1:${port}/global/health`, { timeout: 800 }, (res) => {
-      resolve(res.statusCode === 200);
-    });
+    const headers = authHeader ? { Authorization: authHeader } : {};
+    const req = http.get(
+      { hostname: "127.0.0.1", port, path: "/global/health", headers, timeout: 800 },
+      (res) => {
+        res.resume();
+        resolve(res.statusCode === 200);
+      }
+    );
     req.on("error", () => resolve(false));
     req.on("timeout", () => {
       req.destroy();
@@ -74,7 +97,12 @@ async function main() {
       stdio: ["ignore", "pipe", "inherit"],
       env: process.env
     });
+    childProcess.stdout.resume();
 
+    childProcess.on("error", (err) => {
+      console.error(err.message);
+      process.exit(1);
+    });
     childProcess.on("exit", (code) => {
       process.exit(code !== null ? code : 1);
     });
