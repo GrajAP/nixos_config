@@ -59,7 +59,6 @@ in {
         useTmpfs = false;
       };
       consoleLogLevel = mkDefault 0;
-      initrd.verbose = false;
       # Zen everywhere, on purpose: better scheduler and preemption behaviour
       # for interactive desktop work, and the best-behaved kernel for battery
       # life (it parks cores properly instead of spinning them at low load).
