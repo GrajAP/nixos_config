@@ -1,6 +1,8 @@
 {
   inputs,
   pkgs,
+  lib,
+  hostName,
   ...
 }: let
   # Preset mirroring https://catppuccin-userstyles-customizer.uncenter.dev/
@@ -198,15 +200,21 @@
   # from the store. It talks to the local t3-gate on 127.0.0.1.
   t3GateExtension = pkgs.callPackage ../../apps/t3-gate/extension.nix {};
 
+  heliumFlagArgs = lib.concatMapStringsSep " " (flag: ''--add-flags "${flag}"'') (
+    [
+      "--disable-gtk-ime"
+      "--password-store=basic"
+      "--load-extension=${stylusExtension},${t3GateExtension}"
+    ]
+    ++ lib.optionals (hostName == "grajpap") ["--ozone-platform=x11"]
+  );
+
   heliumWithStylus = pkgs.symlinkJoin {
     name = "helium-with-stylus-catppuccin";
     paths = [helium];
     nativeBuildInputs = [pkgs.makeWrapper];
     postBuild = ''
-      wrapProgram "$out/bin/helium" \
-        --add-flags "--disable-gtk-ime" \
-        --add-flags "--password-store=basic" \
-        --add-flags "--load-extension=${stylusExtension},${t3GateExtension}"
+      wrapProgram "$out/bin/helium" ${heliumFlagArgs}
     '';
   };
 in {

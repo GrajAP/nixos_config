@@ -1,11 +1,18 @@
-{pkgs, ...}: {
+{
+  pkgs,
+  lib,
+  config,
+  ...
+}: {
   imports = [./fonts.nix ./kanata.nix ./pipewire.nix ./services.nix];
   environment.etc."greetd/environments".text = ''
     Hyprland (UWSM)
   '';
 
   environment = {
-    sessionVariables.NIXOS_OZONE_WL = "1";
+    # Mesa 26.3.1 on Polaris (grajpap RX 580) returns AMD modifier 0x02000001d0d80400,
+    # whose signed 32-bit EGLint check crashes Chromium/Electron GPU processes on Wayland.
+    sessionVariables.NIXOS_OZONE_WL = lib.mkIf (config.networking.hostName != "grajpap") "1";
     variables = {
       _JAVA_AWT_WM_NONEREPARENTING = "1";
       GDK_BACKEND = "wayland,x11";
