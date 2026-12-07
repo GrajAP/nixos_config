@@ -55,6 +55,21 @@ in {
   # Keep user services (ollama, whisprflow) running after logout.
   users.users.grajpap.linger = true;
 
+  # Agents run as grajpap and need sudo unattended. The NOPASSWD list in
+  # system/core/system.nix (nix, systemctl, nixos-rebuild) is already
+  # root-equivalent, so a password here only blocked agents, not attackers.
+  security.sudo.extraRules = [
+    {
+      users = ["grajpap"];
+      commands = [
+        {
+          command = "ALL";
+          options = ["NOPASSWD"];
+        }
+      ];
+    }
+  ];
+
   fleet = {
     # The PC dual-boots Windows and has always been on GRUB. The fleet-wide
     # bootloader module defaults this to false, so without it here a switch
