@@ -93,7 +93,6 @@
     # BattlEye, debuggers, and game launchers. Level 2 breaks EAC Wine module mapping.
     "kernel.yama.ptrace_scope" = 1;
     "net.core.bpf_jit_enable" = false;
-    "kernel.ftrace_enabled" = false;
   };
 
   # Security

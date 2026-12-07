@@ -201,7 +201,13 @@ in {
   });
 
   systemd = {
+    # The PC's RTC resets to 2020-01-01 on power loss and rtc_cmos loads late,
+    # warping the clock back after boot. Persistent timers then see their stamps
+    # "in the future", ignore them and all catch up at once after NTP sync.
+    # Holding time-sync.target until NTP syncs makes OnCalendar timers wait.
+    additionalUpstreamSystemUnits = ["systemd-time-wait-sync.service"];
     services = {
+      systemd-time-wait-sync.wantedBy = ["sysinit.target"];
       "getty@tty1".enable = false;
       "autovt@tty1".enable = false;
       "getty@tty7".enable = false;
