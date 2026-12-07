@@ -493,6 +493,8 @@ ScrollView {
                 return shell.timerRemainingLabel(timerScroll.pendingRemaining) + " left before break";
               return "Take a " + shell.breakDurationMinutes + "m break every " + shell.breakWorkMinutes + "m of PC work";
             }
+            if (!timerScroll.alarmMode && timerScroll.pendingTarget === "waiting for AI agents")
+              return "Powers off 5 min after all agents finish";
             return timerScroll.pendingTarget.length > 0 ? shell.timerRemainingLabel(timerScroll.pendingRemaining) + " left" : "Use the timer above to schedule one";
           }
           color: timerScroll.active ? Theme.text : Theme.muted
@@ -627,6 +629,30 @@ ScrollView {
           cursorShape: Qt.PointingHandCursor
           onClicked: shell.scheduleBreak()
         }
+      }
+    }
+
+    Rectangle {
+      Layout.fillWidth: true
+      Layout.preferredHeight: 44
+      visible: !timerScroll.alarmMode && !timerScroll.breakMode
+      radius: 9
+      color: Theme.surface
+      border.color: Theme.danger
+      border.width: 1
+
+      Text {
+        anchors.centerIn: parent
+        text: "󰚩  Shutdown when agents finish"
+        color: Theme.danger
+        font.family: Theme.fontSans
+        font.bold: true
+      }
+
+      MouseArea {
+        anchors.fill: parent
+        cursorShape: Qt.PointingHandCursor
+        onClicked: shell.scheduleShutdownAfterAgents()
       }
     }
   }

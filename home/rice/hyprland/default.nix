@@ -66,7 +66,7 @@
             touch "$agent_wait_file"
             notify_shutdown -u critical -t 5000 \
               "Auto shutdown paused" \
-              "Codex or T3 Code is working. The five-minute countdown will start after all agents finish."
+              "Codex or T3 Code is working or watching a PR. The five-minute countdown will start after all agents finish."
           fi
           return 0
         fi

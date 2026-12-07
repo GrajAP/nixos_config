@@ -4,13 +4,22 @@ t3_agent_working() {
   [[ -d "$HOME/.t3/userdata" ]] || return 1
 
   # A hung provider leaves its run "running" for hours, so a run only counts
-  # while its thread moved in the last hour. A failed query counts as working:
-  # if T3 moves its database again, staying on beats killing a running agent.
+  # while its thread moved in the last hour. A PR watch counts while it is
+  # under 12 hours old; snoozed threads have neither, so they never block.
+  # A failed query counts as working: if T3 moves its database again, staying
+  # on beats killing a running agent.
   running="$(sqlite3 -readonly -cmd '.timeout 1000' "$state_db" \
-    "SELECT count(*) FROM orchestration_v2_projection_runs r
-     JOIN orchestration_v2_projection_threads t USING (thread_id)
-     WHERE r.status = 'running'
-       AND t.updated_at > strftime('%Y-%m-%dT%H:%M:%fZ', 'now', '-60 minutes');" \
+    "SELECT
+       (SELECT count(*) FROM orchestration_v2_projection_runs r
+        JOIN orchestration_v2_projection_threads t USING (thread_id)
+        WHERE r.status IN ('queued', 'preparing', 'starting', 'running', 'waiting')
+          AND t.updated_at > strftime('%Y-%m-%dT%H:%M:%fZ', 'now', '-60 minutes'))
+       + (SELECT count(*) FROM orchestration_v2_projection_threads t,
+            json_each(t.payload_json, '$.pullRequests') p
+          WHERE t.archived_at IS NULL AND t.deleted_at IS NULL
+            AND json_type(p.value, '$.watch') = 'object'
+            AND json_extract(p.value, '$.watch.startedAt')
+              > strftime('%Y-%m-%dT%H:%M:%fZ', 'now', '-12 hours'));" \
     2>/dev/null)" || return 0
   [[ "$running" != "0" ]]
 }

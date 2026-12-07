@@ -17,7 +17,7 @@ If running under T3 Code with device tools active (`device_list` / `device_open`
   - `scripts/contact_sheet.sh <video.mp4> [out.jpg]` - builds a timestamped verification grid.
   - `scripts/render_reel_template.py <spec.json>` - renders a `1080x1920`, `30fps`, silent-AAC Bespotted B-roll + map finale reel cleanly.
   - `scripts/poco_clipboard_load.py --serial 5e2a2672b38f <file1> [file2 ...]` - loads UTF-8 Polish text + emoji cleanly into POCO's Gboard clipboard via `adb reverse` + localhost browser page.
-- **Required binaries**: `ffmpeg`, `ffprobe`, `rsvg-convert`, `python3` (with `PIL`), `adb`, `yt-dlp`.
+- **Required binaries**: `ffmpeg`, `ffprobe`, `rsvg-convert`, `python3` (with `PIL`; until next `nrb`, use `~/.local/state/nix/profiles/profile/bin/python3` if bare `python3` lacks `PIL`), `adb`, `yt-dlp`.
 
 ## Step 1: Verify real content first
 

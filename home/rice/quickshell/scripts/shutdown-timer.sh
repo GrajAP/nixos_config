@@ -200,6 +200,19 @@ case "$action" in
       "Auto shutdown" "System will power off $delay_str ($clock_time)."
     json_status
     ;;
+  schedule-after-agents)
+    # The auto-shutdown service holds a deadline five minutes out while any
+    # agent works or watches, then counts down once all of them are done.
+    deadline=$(( $(date +%s) + 5 * 60 ))
+    printf '%s\n' "$deadline" > "$custom_deadline_file"
+    printf 'waiting for AI agents\n' > "$pending_file"
+    printf '%s\n' "$deadline" > "$pending_deadline_file"
+    rm -f "$cancel_file"
+    touch "$agent_wait_file"
+    notify-send --app-name="Auto shutdown" --icon=system-shutdown -u critical \
+      "Auto shutdown" "System will power off five minutes after all AI agents finish."
+    json_status
+    ;;
   cancel-pending)
     touch "$cancel_file"
     rm -f "$custom_deadline_file" "$pending_file" "$pending_deadline_file" "$agent_wait_file"
@@ -432,7 +445,7 @@ case "$action" in
     fi
     ;;
   *)
-    echo "Usage: quickshell-shutdown-timer [status|schedule-in MINUTES|cancel-pending|schedule-alarm-in MINUTES [NAME]|snooze-alarm [MINUTES]|cancel-alarm|acknowledge-alarm|schedule-break-in WORK_MIN BREAK_MIN [REPEAT]|cancel-break|acknowledge-break]" >&2
+    echo "Usage: quickshell-shutdown-timer [status|schedule-in MINUTES|schedule-after-agents|cancel-pending|schedule-alarm-in MINUTES [NAME]|snooze-alarm [MINUTES]|cancel-alarm|acknowledge-alarm|schedule-break-in WORK_MIN BREAK_MIN [REPEAT]|cancel-break|acknowledge-break]" >&2
     exit 2
     ;;
 esac

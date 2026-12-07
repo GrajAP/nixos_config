@@ -1461,6 +1461,9 @@ ShellRoot {
   function scheduleShutdown() {
     root.runShutdownTimer(["schedule-in", String(root.shutdownDelayMinutes)]);
   }
+  function scheduleShutdownAfterAgents() {
+    root.runShutdownTimer(["schedule-after-agents"]);
+  }
   function scheduleAlarm() {
     const name = root.alarmNameDraft.trim();
     if (name.length > 0)
