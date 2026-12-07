@@ -299,6 +299,7 @@
     AudioWidget 1.0 AudioWidget.qml
     BarWorkspaceList 1.0 BarWorkspaceList.qml
     BatteryWidget 1.0 BatteryWidget.qml
+    CalendarWidget 1.0 CalendarWidget.qml
     ClipboardWidget 1.0 ClipboardWidget.qml
     CodexUsageWindow 1.0 CodexUsageWindow.qml
     KeybindHelpWindow 1.0 KeybindHelpWindow.qml
@@ -353,6 +354,10 @@
     {
       name = "BatteryWidget.qml";
       path = ./BatteryWidget.qml;
+    }
+    {
+      name = "CalendarWidget.qml";
+      path = ./CalendarWidget.qml;
     }
     {
       name = "ClipboardWidget.qml";
@@ -438,6 +443,7 @@ in {
     "quickshell/AudioWidget.qml".source = ./AudioWidget.qml;
     "quickshell/BarWorkspaceList.qml".source = ./BarWorkspaceList.qml;
     "quickshell/BatteryWidget.qml".source = ./BatteryWidget.qml;
+    "quickshell/CalendarWidget.qml".source = ./CalendarWidget.qml;
     "quickshell/ClipboardWidget.qml".source = ./ClipboardWidget.qml;
     "quickshell/CodexUsageWindow.qml".source = ./CodexUsageWindow.qml;
     "quickshell/KeybindHelpWindow.qml".source = ./KeybindHelpWindow.qml;

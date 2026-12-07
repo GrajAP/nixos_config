@@ -95,18 +95,30 @@ in {
   services.github-runners = lib.genAttrs names runner;
 
   # IOWeight only works under bfq. The zen default (kyber) ignores it, and CI
-  # then starved the desktop of disk.
+  # then starved the desktop of disk. Disable rotational idling on SSDs so bfq
+  # does not stall queues for 8 ms per switch.
   services.udev.extraRules = lib.mkAfter ''
     ACTION=="add|change", KERNEL=="nvme[0-9]*n[0-9]*", ENV{DEVTYPE}=="disk", ATTR{queue/scheduler}="bfq"
+    ACTION=="add|change", SUBSYSTEM=="block", ENV{DEVTYPE}=="disk", ATTR{queue/rotational}=="0", ATTR{queue/scheduler}=="*[bfq]*", ATTR{queue/iosched/slice_idle}="0"
   '';
 
   # Stay inactive, not failed, until the token exists, so a rebuild cannot fail on it.
   systemd = {
-    services = lib.listToAttrs (map (name:
-      lib.nameValuePair "github-runner-${name}" {
-        unitConfig.ConditionPathExists = tokenFile name;
-      })
-    names);
+    services =
+      lib.listToAttrs (map (name:
+        lib.nameValuePair "github-runner-${name}" {
+          unitConfig.ConditionPathExists = tokenFile name;
+        })
+      names)
+      // {
+        # CI runs builds and test containers over docker.sock; without matching
+        # weights, dockerd competes at the default weight of 100.
+        docker.serviceConfig = {
+          CPUWeight = 20;
+          IOWeight = 20;
+          Nice = 10;
+        };
+      };
     tmpfiles.rules =
       [
         "d /var/lib/github-runner-tokens 0700 root root -"

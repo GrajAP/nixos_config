@@ -66,6 +66,12 @@ def fake_request(method, path, body=None, headers=None, ok=(200, 201, 204, 207),
 cal["request"] = fake_request
 cal["choose_task_calendar"] = lambda _list_id=None: {"href": f"{HOME_HREF}tasks/"}
 cal["choose_calendar"] = lambda _component: {"href": f"{HOME_HREF}personal/"}
+CALENDARS = [
+    {"href": f"{HOME_HREF}personal/", "displayName": "Personal", "components": {"VEVENT", "VTODO"}, "readOnly": False, "color": "#0082c9"},
+    {"href": f"{HOME_HREF}tasks/", "displayName": "Tasks", "components": {"VTODO"}, "readOnly": False, "color": None},
+    {"href": f"{HOME_HREF}google/", "displayName": "Google", "components": {"VEVENT", "VTODO"}, "readOnly": True, "color": None},
+]
+cal["discover_calendars"] = lambda: CALENDARS
 
 
 def run(command, *args):
@@ -300,7 +306,7 @@ def test_recurring_flag_and_override():
         {"href": f"{HOME_HREF}personal/single.ics", "etag": "", "data": single},
         {"href": EVENT_HREF, "etag": "", "data": SERIES},
     ]
-    events, _lists = namespace["nextcloud_events"]()
+    events, _lists, _calendars = namespace["nextcloud_events"]()
     dentist = next(item for item in events if item["uid"] == "single")
     assert (dentist["recurring"], dentist["recurrenceId"], dentist["override"]) == (False, None, False)
     lectures = {item["date"]: item for item in events if item["uid"] == "series-1"}
@@ -560,6 +566,7 @@ def test_412_reports_conflict():
         return Response()
 
     namespace["urlopen"] = urlopen
+    namespace["discover_calendars"] = lambda: CALENDARS
     try:
         namespace["edit_event"]([EVENT_HREF, "2026-11-02", "Lecture 4", "10:00", "11:00"])
     except RuntimeError as error:
@@ -599,7 +606,7 @@ def test_401_retries_once():
 def test_offline_shows_cached_data():
     namespace = load()
     cached = [{"date": "2026-11-05", "title": "Exam", "uid": "exam"}]
-    namespace["nextcloud_events"] = lambda: (list(cached), [{"id": "l", "name": "Tasks"}])
+    namespace["nextcloud_events"] = lambda: (list(cached), [{"id": "l", "name": "Tasks"}], [{"id": "l", "name": "Tasks", "readOnly": False}])
     namespace["nextcloud_notes"] = lambda: []
     output = io.StringIO()
     with redirect_stdout(output):
@@ -617,7 +624,143 @@ def test_offline_shows_cached_data():
     assert payload["stale"] is True and payload["staleSince"]
     assert [item["title"] for item in payload["events"]] == ["Exam"]
     assert payload["taskLists"][0]["name"] == "Tasks"
+    assert payload["calendars"][0]["readOnly"] is False
     assert "timed out" in payload["error"]
+
+
+GOOGLE_EVENT = crlf("""
+BEGIN:VCALENDAR
+VERSION:2.0
+PRODID:-//Google Inc//Google Calendar 70.9054//EN
+BEGIN:VEVENT
+UID:invite-1@google.com
+DTSTAMP:20261201T000000Z
+DTSTART:20261208T140000Z
+DTEND:20261208T150000Z
+SUMMARY:Invite
+END:VEVENT
+END:VCALENDAR
+""")
+
+
+def test_events_carry_calendar_and_read_only():
+    google_href = f"{HOME_HREF}google/invite.ics"
+
+    def report(collection, component, time_range=True):
+        if collection["href"].endswith("google/") and component == "VEVENT":
+            return [{"href": google_href, "etag": '"g"', "data": GOOGLE_EVENT}]
+        return []
+
+    saved = cal["calendar_report"]
+    cal["calendar_report"] = report
+    try:
+        events, _lists, calendars = cal["nextcloud_events"]()
+    finally:
+        cal["calendar_report"] = saved
+    invite = next(item for item in events if item["title"] == "Invite")
+    assert invite["calendarId"] == f"{HOME_HREF}google/"
+    assert invite["readOnly"] is True
+    by_name = {item["name"]: item for item in calendars}
+    assert by_name["Google"]["readOnly"] is True
+    assert by_name["Personal"] == {"id": f"{HOME_HREF}personal/", "name": "Personal", "components": ["VEVENT", "VTODO"], "readOnly": False, "color": "#0082c9"}
+
+
+def test_read_only_calendar_refuses_writes():
+    href = f"{HOME_HREF}google/invite.ics"
+    store[href] = GOOGLE_EVENT
+    before = len(calls)
+    for command, args in (
+        ("delete_item", [href]),
+        ("edit_event", [href, "2026-12-09", "Invite"]),
+        ("complete_task", [href]),
+    ):
+        try:
+            run(command, *args)
+        except RuntimeError as error:
+            assert "Google is read-only" in str(error), error
+        else:
+            raise AssertionError(f"{command} wrote to a read-only calendar")
+    assert len(calls) == before
+    assert store[href] == GOOGLE_EVENT
+
+
+def summary(href, name, components, read_only=False):
+    return {"id": f"{HOME_HREF}{href}/", "name": name, "components": components, "readOnly": read_only}
+
+
+QUICK_CALENDARS = [
+    summary("tasks", "Tasks", ["VTODO"]),
+    summary("bespotted", "Bespotted", ["VEVENT", "VJOURNAL", "VTODO"]),
+    summary("dom", "Dom", ["VTODO"]),
+    summary("ideas", "Ideas", ["VEVENT", "VJOURNAL", "VTODO"]),
+    summary("to-watch", "To watch", ["VEVENT", "VJOURNAL", "VTODO"]),
+    summary("synced-calendar", "Synced Calendar", ["VEVENT", "VJOURNAL", "VTODO"]),
+    summary("usos-plan-zaj", "USOS - Plan zajęć", ["VEVENT", "VTODO"], True),
+    summary("google", "Google", ["VEVENT", "VTODO"], True),
+    summary("contact_birthdays", "Contact birthdays", ["VEVENT"], True),
+]
+
+QUICK_CASES = [
+    ("jutro 15:00 kolos PP #tasks", ("task", "Tasks", "2026-12-08", "15:00", None, None, "kolos PP")),
+    ("pt 20:00-21:00 wspinaczka", ("event", "Synced Calendar", "2026-12-11", "20:00", "21:00", None, "wspinaczka")),
+    ("kupić płyn #dom", ("task", "Dom", None, None, None, None, "kupić płyn")),
+    ("pn 20:00-20:20 ćwiczenia fizjo co tydzień", ("event", "Synced Calendar", "2026-12-14", "20:00", "20:20", "weekly", "ćwiczenia fizjo")),
+    ("oddać 2 książki pt", ("task", "Tasks", "2026-12-11", None, None, None, "oddać 2 książki")),
+    ("za 3 dni mail do Grega #bes", ("task", "Bespotted", "2026-12-10", None, None, None, "mail do Grega")),
+    ("deskorolka #ideas jutro", ("task", "Ideas", None, None, None, None, "deskorolka")),
+    ("1.01 sylwester", ("task", "Tasks", "2027-01-01", None, None, None, "sylwester")),
+    ("n: pomysł na tiktoka", ("note", None, None, None, None, None, "pomysł na tiktoka")),
+    ("n: jutro plan na kolosa", ("note", None, "2026-12-08", None, None, None, "plan na kolosa")),
+    ("12:30 obiad", ("task", "Tasks", "2026-12-07", "12:30", None, None, "obiad")),
+]
+
+
+def test_quick_add_spec_cases():
+    today = date(2026, 12, 7)
+    for text, expected in QUICK_CASES:
+        got = cal["parse_quick"](text, today, QUICK_CALENDARS)
+        fields = (got["kind"], got["calendarName"], got["date"], got["start"], got["end"], got["repeat"], got["title"])
+        assert fields == expected, (text, fields)
+    ideas = cal["parse_quick"]("deskorolka #ideas jutro", today, QUICK_CALENDARS)
+    assert ideas["warnings"] == ["Ideas has no dates: date dropped"]
+    assert cal["parse_quick"]("jutro 15:00 kolos PP #tasks", today, QUICK_CALENDARS)["preview"] == "Task · Tasks · Tue 8 Dec 15:00 · kolos PP"
+    for text, message in (
+        ("coś #xyz", 'Unknown list "xyz"'),
+        ("śr 10:00-11:00 spotkanie #usos", "USOS - Plan zajęć is read-only"),
+        ("x #t", '"#t" matches Tasks, To watch'),
+    ):
+        try:
+            cal["parse_quick"](text, today, QUICK_CALENDARS)
+        except RuntimeError as error:
+            assert str(error) == message, (text, str(error))
+        else:
+            raise AssertionError(f"{text} parsed")
+
+
+def test_quick_add_warns_on_fourth_dated_task():
+    got = cal["parse_quick"]("jutro coś", date(2026, 12, 7), QUICK_CALENDARS, {"2026-12-08": 3})
+    assert got["warnings"] == ["4th dated task on Tue 8 Dec (limit 3)"], got
+
+
+def test_quick_add_writes_task_and_note():
+    saved = cal["quick_context"]
+    cal["quick_context"] = lambda _fresh: (QUICK_CALENDARS, {})
+    try:
+        result = run("quick_add", "jutro", "15:00", "kolos", "PP")
+        href = json.loads(Path(cal["UNDO_FILE"]).read_text())["href"]
+        assert result["type"] == "task" and href.startswith(f"{HOME_HREF}tasks/")
+        task = Calendar.from_ical(store[href]).walk("VTODO")[0]
+        assert str(task["SUMMARY"]) == "kolos PP"
+        assert task["DUE"].dt.hour == 15 and task["DUE"].dt.tzinfo is not None
+        run("quick_add", "n:", "jutro", "plan/na", "kolosa")
+        note = json.loads(Path(cal["UNDO_FILE"]).read_text())["href"]
+        assert note == cal["NOTES_INBOX"] + "plan%20na%20kolosa.md", note
+        assert store[note].startswith("---\ndate: ") and store[note].count("---") == 2
+        with redirect_stdout(io.StringIO()):
+            cal["undo_last_change"]()
+        assert note not in store
+    finally:
+        cal["quick_context"] = saved
 
 
 def main():

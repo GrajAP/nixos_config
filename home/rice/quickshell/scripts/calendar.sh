@@ -53,6 +53,7 @@ if True:
       NS = {
           "d": "DAV:",
           "cal": "urn:ietf:params:xml:ns:caldav",
+          "apple": "http://apple.com/ns/ical/",
       }
       LOCAL_TZID = "Europe/Warsaw"
       LOCAL_TZ = ZoneInfo(LOCAL_TZID)
@@ -358,12 +359,13 @@ if True:
 
       def discover_calendars():
           body = """<?xml version="1.0" encoding="utf-8" ?>
-      <d:propfind xmlns:d="DAV:" xmlns:cal="urn:ietf:params:xml:ns:caldav">
+      <d:propfind xmlns:d="DAV:" xmlns:cal="urn:ietf:params:xml:ns:caldav" xmlns:apple="http://apple.com/ns/ical/">
         <d:prop>
           <d:displayname />
           <d:resourcetype />
           <cal:supported-calendar-component-set />
           <d:current-user-privilege-set />
+          <apple:calendar-color />
         </d:prop>
       </d:propfind>"""
           root = ET.fromstring(request("PROPFIND", CALENDAR_HOME, body, {"Depth": "1"}))
@@ -395,8 +397,21 @@ if True:
                   # A webcal subscription is mirrored read-only: the server
                   # grants read but no write-content, so PUTs to it fail 403.
                   "readOnly": not privileges & {"write", "write-content", "all"},
+                  "color": text_of(prop, "apple:calendar-color")[:7] or None,
               })
           return calendars
+
+      def collection_of(href):
+          return href[: href.rstrip("/").rfind("/") + 1]
+
+      def calendar_summary(item):
+          return {
+              "id": item["href"],
+              "name": item["displayName"],
+              "components": sorted(item["components"]),
+              "readOnly": item["readOnly"],
+              "color": item.get("color"),
+          }
 
       def calendar_report(collection, component, time_range=True):
           range_xml = ""
@@ -613,8 +628,8 @@ if True:
               "repeat": repeat,
               "coverDays": cover_days,
               "title": str(component.get("SUMMARY", "Untitled task")),
-              "allDay": True,
-              "startTime": None,
+              "allDay": not isinstance(due, datetime),
+              "startTime": time_value(due),
               "endTime": None,
               "birthday": False,
               "task": True,
@@ -648,6 +663,8 @@ if True:
                       for component in components:
                           parsed = parse_event(component, collection["displayName"], item["href"], repeats, overrides)
                           if parsed:
+                              parsed["calendarId"] = collection["href"]
+                              parsed["readOnly"] = collection["readOnly"]
                               events.append(parsed)
               if "VTODO" in collection["components"]:
                   for item in calendar_report(collection, "VTODO", time_range=False):
@@ -663,6 +680,8 @@ if True:
                               calendar,
                           )
                           if parsed:
+                              parsed["calendarId"] = collection["href"]
+                              parsed["readOnly"] = collection["readOnly"]
                               tasks.append(parsed)
           events.extend(tasks)
           task_lists = []
@@ -678,7 +697,8 @@ if True:
                   "taskCount": task_count,
               })
           task_lists.sort(key=lambda item: item["name"].casefold())
-          return events, task_lists
+          summaries = sorted((calendar_summary(item) for item in calendars), key=lambda item: item["name"].casefold())
+          return events, task_lists, summaries
 
       def escape_ics(value):
           return (
@@ -922,6 +942,16 @@ if True:
           href = raw_href.strip()
           if not href.startswith(CALENDAR_HOME):
               raise RuntimeError("Refusing to update an item outside this user's calendar home")
+          return href
+
+      # Subscriptions (Google, USOS) answer a write with a bare 403; checking
+      # first gives the user a reason instead.
+      def editable_href(raw_href):
+          href = writable_href(raw_href)
+          collection = collection_of(href)
+          for item in discover_calendars():
+              if item["href"] == collection and item["readOnly"]:
+                  raise RuntimeError(f"{item['displayName']} is read-only")
           return href
 
       def split_options(args, allowed):
@@ -1330,14 +1360,20 @@ if True:
               raise RuntimeError("The start date is after the due date")
           if repeat not in (None, "none") and not (start_date or due_date):
               raise RuntimeError("A repeating task needs a date")
-          uid = f"{uuid.uuid4()}@quickshell"
+          ics = todo_ics(title, due_date, None, start_date, repeat)
+          href, etag = put_ics(choose_task_calendar(task_list_id), ics)
+          save_undo({"mode": "created", "href": href, "etag": etag})
+          print(json.dumps({"ok": True, "type": "task", "undated": due_date is None, "undoable": True}))
+
+      def todo_ics(title, due_date=None, due_clock=None, start_date=None, repeat=None):
           stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
           lines = [
               "BEGIN:VCALENDAR",
               "VERSION:2.0",
               "PRODID:-//quickshell//nextcloud-calendar//EN",
+              *(LOCAL_VTIMEZONE if due_date and due_clock else []),
               "BEGIN:VTODO",
-              f"UID:{uid}",
+              f"UID:{uuid.uuid4()}@quickshell",
               f"DTSTAMP:{stamp}",
               f"CREATED:{stamp}",
               f"LAST-MODIFIED:{stamp}",
@@ -1345,7 +1381,9 @@ if True:
           ]
           if start_date:
               lines.append(f"DTSTART;VALUE=DATE:{start_date}")
-          if due_date:
+          if due_date and due_clock:
+              lines.append(f"DUE;TZID={LOCAL_TZID}:{due_date}T{due_clock[0]:02d}{due_clock[1]:02d}00")
+          elif due_date:
               lines.append(f"DUE;VALUE=DATE:{due_date}")
           if repeat not in (None, "none"):
               lines.append(f"RRULE:FREQ={repeat.upper()}")
@@ -1356,16 +1394,13 @@ if True:
               "END:VCALENDAR",
               "",
           ])
-          ics = "\r\n".join(lines)
-          href, etag = put_ics(choose_task_calendar(task_list_id), ics)
-          save_undo({"mode": "created", "href": href, "etag": etag})
-          print(json.dumps({"ok": True, "type": "task", "undated": due_date is None, "undoable": True}))
+          return "\r\n".join(lines)
 
       def edit_overall_task(args):
           options, args = split_options(args, {"start", "repeat"})
           if len(args) < 2:
               raise RuntimeError("Usage: quickshell-calendar edit-overall-task [--start=YYYY-MM-DD|-] [--repeat=weekly] href title")
-          href = writable_href(args[0])
+          href = editable_href(args[0])
           has_explicit_date = len(args) >= 3 and (args[1] == "-" or re.fullmatch(r"\d{4}-\d{2}-\d{2}", args[1]))
           due_day = parse_day_option(args[1]) if has_explicit_date else KEEP
           title = " ".join(args[2:] if has_explicit_date else args[1:]).strip()
@@ -1394,6 +1429,232 @@ if True:
           href, etag = put_ics(choose_calendar("VEVENT"), event_ics(uid, args[0], title, start_clock, end_clock, extra_lines))
           save_undo({"mode": "created", "href": href, "etag": etag})
           print(json.dumps({"ok": True, "type": "event", "undoable": True}))
+
+      NOTES_INBOX = f"{WEBROOT}/remote.php/dav/files/{USER}/Notes/obsidian/Tocano%20Inbox/"
+      RELATIVE_DAY_WORDS = {"dzis": 0, "today": 0, "jutro": 1, "tomorrow": 1, "pojutrze": 2}
+      WEEKDAY_WORDS = {
+          "pn": 0, "wt": 1, "sr": 2, "czw": 3, "pt": 4, "sb": 5, "nd": 6,
+          "mon": 0, "tue": 1, "wed": 2, "thu": 3, "fri": 4, "sat": 5, "sun": 6,
+      }
+      REPEAT_WORDS = {
+          ("codziennie",): "daily", ("daily",): "daily",
+          ("co", "tydzien"): "weekly", ("weekly",): "weekly",
+          ("co", "miesiac"): "monthly", ("monthly",): "monthly",
+          ("co", "rok"): "yearly", ("yearly",): "yearly",
+      }
+      DATED_TASK_LIMIT = 3
+
+      def fold(text):
+          text = unicodedata.normalize("NFKD", text.replace("ł", "l").replace("Ł", "L"))
+          return "".join(char for char in text if not unicodedata.combining(char)).casefold()
+
+      def quick_clock(hour, minute):
+          hour, minute = int(hour), int(minute)
+          if hour > 23 or minute > 59:
+              raise RuntimeError(f"Bad time {hour}:{minute:02d}")
+          return f"{hour:02d}:{minute:02d}"
+
+      def quick_date(word, today):
+          rolls = False
+          match = re.fullmatch(r"(\d{4})-(\d{2})-(\d{2})", word)
+          if match:
+              year, month, day = (int(part) for part in match.groups())
+          else:
+              match = re.fullmatch(r"(\d{1,2})\.(\d{1,2})(?:\.(\d{4}))?", word)
+              if not match:
+                  return None
+              day, month = int(match.group(1)), int(match.group(2))
+              rolls = not match.group(3)
+              year = int(match.group(3)) if match.group(3) else today.year
+          try:
+              value = date(year, month, day)
+              if rolls and value < today:
+                  value = date(year + 1, month, day)
+          except ValueError as error:
+              raise RuntimeError(f"Bad date {word}") from error
+          return value
+
+      def calendar_by_tag(tag, calendars):
+          wanted = fold(tag)
+
+          def names(item):
+              name = fold(item["name"]).strip()
+              return name, name.replace(" ", "")
+
+          exact = [item for item in calendars if wanted in names(item)]
+          matches = exact or [item for item in calendars if any(name.startswith(wanted) for name in names(item))]
+          if not matches:
+              raise RuntimeError(f'Unknown list "{tag}"')
+          if len(matches) > 1:
+              raise RuntimeError(f'"#{tag}" matches ' + ", ".join(sorted(item["name"] for item in matches)))
+          return matches[0]
+
+      def default_calendar(component, calendars):
+          writable = [item for item in calendars if component in item["components"] and not item["readOnly"]]
+          wanted = ("tasks",) if component == "VTODO" else ("synced calendar", "personal")
+          for name in wanted:
+              for item in writable:
+                  if fold(item["name"]) == name or item["id"].rstrip("/").endswith("/" + name.replace(" ", "-")):
+                      return item
+          if writable:
+              return writable[0]
+          raise RuntimeError(f"No writable {'task list' if component == 'VTODO' else 'calendar'}")
+
+      def ordinal(number):
+          suffix = "th" if 10 <= number % 100 <= 20 else {1: "st", 2: "nd", 3: "rd"}.get(number % 10, "th")
+          return f"{number}{suffix}"
+
+      def short_day(value):
+          return f"{value:%a} {value.day} {value:%b}"
+
+      def parse_quick(text, today, calendars, dated_tasks=None):
+          words = text.split()
+          kind = None
+          if words and fold(words[0]).startswith("n:"):
+              kind = "note"
+              words[0] = words[0][2:]
+              words = [word for word in words if word]
+          day = start = end = repeat = tag = None
+          title = []
+
+          def set_once(current, value, what):
+              if current is not None:
+                  raise RuntimeError(f"More than one {what}")
+              return value
+
+          index = 0
+          while index < len(words):
+              word = words[index]
+              key = fold(word)
+              following = [fold(item) for item in words[index + 1:index + 3]]
+              used = 1
+              if key in RELATIVE_DAY_WORDS:
+                  day = set_once(day, today + timedelta(days=RELATIVE_DAY_WORDS[key]), "date")
+              elif key in WEEKDAY_WORDS:
+                  ahead = (WEEKDAY_WORDS[key] - today.weekday() - 1) % 7 + 1
+                  day = set_once(day, today + timedelta(days=ahead), "date")
+              elif key == "za" and len(following) == 2 and following[0].isdigit() and following[1] in ("dni", "dzien"):
+                  day = set_once(day, today + timedelta(days=int(following[0])), "date")
+                  used = 3
+              elif quick_date(word, today):
+                  day = set_once(day, quick_date(word, today), "date")
+              elif kind == "note":
+                  title.append(word)
+              elif match := re.fullmatch(r"(\d{1,2}):(\d{2})(?:-(\d{1,2}):(\d{2}))?", word):
+                  start = set_once(start, quick_clock(match.group(1), match.group(2)), "time")
+                  if match.group(3):
+                      end = quick_clock(match.group(3), match.group(4))
+              elif word.startswith("#") and len(word) > 1:
+                  tag = set_once(tag, word[1:], "#list")
+              elif (key,) in REPEAT_WORDS:
+                  repeat = set_once(repeat, REPEAT_WORDS[(key,)], "repeat")
+              elif following and (key, following[0]) in REPEAT_WORDS:
+                  repeat = set_once(repeat, REPEAT_WORDS[(key, following[0])], "repeat")
+                  used = 2
+              else:
+                  title.append(word)
+              index += used
+          title = " ".join(title).strip()
+          if not title:
+              raise RuntimeError("Title is empty")
+          result = {"ok": True, "kind": kind, "title": title, "date": None, "start": None, "end": None,
+                    "repeat": None, "calendarId": None, "calendarName": None, "warnings": []}
+          if kind == "note":
+              result["date"] = day.isoformat() if day else None
+              result["preview"] = " · ".join(["Note", short_day(day) if day else "no date", title])
+              return result
+          calendar = calendar_by_tag(tag, calendars) if tag else None
+          if calendar and calendar["readOnly"]:
+              raise RuntimeError(f"{calendar['name']} is read-only")
+          kind = "event" if end or (calendar and set(calendar["components"]) & {"VEVENT", "VTODO"} == {"VEVENT"}) else "task"
+          component = "VEVENT" if kind == "event" else "VTODO"
+          if calendar and component not in calendar["components"]:
+              raise RuntimeError(f"{calendar['name']} holds no {kind}s")
+          calendar = calendar or default_calendar(component, calendars)
+          if start and not day or kind == "event" and not day:
+              day = today
+          if kind == "task" and day and fold(calendar["name"]) == "ideas":
+              result["warnings"].append("Ideas has no dates: date dropped")
+              day = start = repeat = None
+          if repeat and not day:
+              raise RuntimeError("A repeating task needs a date")
+          if kind == "task" and day and dated_tasks:
+              count = dated_tasks.get(day.isoformat(), 0)
+              if count >= DATED_TASK_LIMIT:
+                  result["warnings"].append(f"{ordinal(count + 1)} dated task on {short_day(day)} (limit {DATED_TASK_LIMIT})")
+          result.update({
+              "kind": kind,
+              "date": day.isoformat() if day else None,
+              "start": start,
+              "end": end,
+              "repeat": repeat,
+              "calendarId": calendar["id"],
+              "calendarName": calendar["name"],
+          })
+          when = "no date"
+          if day:
+              when = short_day(day) + (f" {start}" if start else "") + (f"-{end}" if end else "") + ("" if start or kind == "task" else " all day")
+          parts = [kind.capitalize(), calendar["name"], when]
+          if repeat:
+              parts.append(repeat)
+          result["preview"] = " · ".join(parts + [title])
+          return result
+
+      def dated_task_counts(events):
+          counts = {}
+          for item in events:
+              if item.get("task") and not item.get("completed") and item.get("date"):
+                  counts[item["date"]] = counts.get(item["date"], 0) + 1
+          return counts
+
+      def quick_context(fresh):
+          cache = read_cache()
+          calendars = cache.get("calendars")
+          if fresh or not calendars:
+              calendars = [calendar_summary(item) for item in discover_calendars()]
+          return calendars, dated_task_counts(cache.get("events") or [])
+
+      def parse_command(args):
+          calendars, counts = quick_context(False)
+          print(json.dumps(parse_quick(" ".join(args), date.today(), calendars, counts), ensure_ascii=False))
+
+      def note_file_name(title):
+          name = re.sub(r'\s+', " ", re.sub(r'[\\/:*?"<>|#^\[\]]', " ", title)).strip(" .")[:100].strip()
+          return name or "Untitled"
+
+      def save_new_note(title, day):
+          frontmatter = ["---", f"date: {day}", "---", ""] if day else []
+          content = "\n".join(frontmatter + [""])
+          base = note_file_name(title)
+          for attempt in range(1, 20):
+              name = base if attempt == 1 else f"{base} {attempt}"
+              href = f"{NOTES_INBOX}{quote(name)}.md"
+              try:
+                  _payload, etag = request("PUT", href, content, {"Content-Type": "text/markdown; charset=utf-8", "If-None-Match": "*"}, ok=(200, 201, 204), want_etag=True)
+              except RuntimeError as error:
+                  if "Changed on another device" in str(error):
+                      continue
+                  raise
+              return href, etag
+          raise RuntimeError("Too many notes with this title")
+
+      def quick_add(args):
+          calendars, counts = quick_context(True)
+          parsed = parse_quick(" ".join(args), date.today(), calendars, counts)
+          if parsed["kind"] == "note":
+              href, etag = save_new_note(parsed["title"], parsed["date"])
+          else:
+              collection = {"href": parsed["calendarId"]}
+              day = parsed["date"]
+              if parsed["kind"] == "task":
+                  clock = parse_clock(parsed["start"]) if parsed["start"] else None
+                  ics = todo_ics(parsed["title"], compact_date(day) if day else None, clock, None, parsed["repeat"])
+              else:
+                  extra = [f"RRULE:FREQ={parsed['repeat'].upper()}"] if parsed["repeat"] else None
+                  ics = event_ics(f"{uuid.uuid4()}@quickshell", day, parsed["title"], parse_clock(parsed["start"]), parse_clock(parsed["end"]), extra)
+              href, etag = put_ics(collection, ics)
+          save_undo({"mode": "created", "href": href, "etag": etag})
+          print(json.dumps({"ok": True, "type": parsed["kind"], "preview": parsed["preview"], "warnings": parsed["warnings"], "undoable": True}, ensure_ascii=False))
 
       def existing_event_uids(collection):
           existing = {}
@@ -1537,7 +1798,7 @@ if True:
       def complete_task(args):
           if len(args) != 1:
               raise RuntimeError("Usage: quickshell-calendar complete-task href")
-          href = writable_href(args[0])
+          href = editable_href(args[0])
           original_ics, etag = get_item(href)
           ics, advanced = complete_todo_calendar(parse_calendar_for_edit(original_ics))
           save_undo({"mode": "restore", "href": href, "ics": original_ics, "etag": put_item(href, ics, etag)})
@@ -1546,7 +1807,7 @@ if True:
       def edit_task(args):
           if len(args) < 3:
               raise RuntimeError("Usage: quickshell-calendar edit-task href YYYY-MM-DD title")
-          href = writable_href(args[0])
+          href = editable_href(args[0])
           due_day = parse_day_option(args[1])
           title = " ".join(args[2:]).strip()
           if not title:
@@ -1560,7 +1821,7 @@ if True:
           options, args = split_options(args, {"repeat", "occurrence"})
           if len(args) < 3:
               raise RuntimeError("Usage: quickshell-calendar edit-event [--repeat=weekly] [--occurrence=id] href YYYY-MM-DD title [HH:MM] [HH:MM]")
-          href = writable_href(args[0])
+          href = editable_href(args[0])
           new_day = parse_day_option(args[1])
           if new_day in (KEEP, None):
               raise RuntimeError("Expected date as YYYY-MM-DD")
@@ -1583,7 +1844,7 @@ if True:
           options, args = split_options(args, {"occurrence"})
           if len(args) != 1:
               raise RuntimeError("Usage: quickshell-calendar delete-item [--occurrence=id] href")
-          href = writable_href(args[0])
+          href = editable_href(args[0])
           original_ics, etag = get_item(href)
           ics = None
           if options.get("occurrence"):
@@ -1603,7 +1864,8 @@ if True:
           except FileNotFoundError as error:
               raise RuntimeError("Nothing to undo") from error
           mode = payload.get("mode")
-          href = writable_href(payload.get("href", ""))
+          href = payload.get("href", "")
+          href = href if mode == "created" and href.startswith(NOTES_INBOX) else writable_href(href)
           if mode == "created":
               delete_href(href, payload.get("etag"), ok=(200, 202, 204, 404))
           elif mode == "restore":
@@ -1704,12 +1966,13 @@ if True:
 
       def query():
           task_lists = []
+          calendars = []
           error = ""
           stale_since = None
           calendar_items = None
           notes = None
           try:
-              calendar_items, task_lists = nextcloud_events()
+              calendar_items, task_lists, calendars = nextcloud_events()
               notes = nextcloud_notes()
           except Exception as exc:
               error = str(exc)
@@ -1719,6 +1982,7 @@ if True:
               # last good copy marked stale instead of birthdays only.
               calendar_items = cache.get("events") or []
               task_lists = cache.get("taskLists") or []
+              calendars = cache.get("calendars") or []
               notes = cache.get("notes") or []
               stale_since = cache.get("savedAt") or ""
           else:
@@ -1728,6 +1992,7 @@ if True:
                   "savedAt": datetime.now().astimezone().isoformat(timespec="seconds"),
                   "events": calendar_items,
                   "taskLists": task_lists,
+                  "calendars": calendars,
                   "notes": notes,
               })
           events = calendar_items + notes
@@ -1755,6 +2020,7 @@ if True:
               "today": date.today().isoformat(),
               "events": events,
               "taskLists": task_lists,
+              "calendars": calendars,
               "canUndo": UNDO_FILE.is_file(),
           }
           if stale_since is not None:
@@ -1769,7 +2035,11 @@ if True:
           try:
               if action == "query":
                   query()
-              elif action in ("add", "add-task"):
+              elif action == "parse":
+                  parse_command(sys.argv[2:])
+              elif action == "add":
+                  quick_add(sys.argv[2:])
+              elif action == "add-task":
                   add_task(sys.argv[2:])
               elif action == "add-overall-task":
                   add_overall_task(sys.argv[2:])
@@ -1798,7 +2068,7 @@ if True:
               elif action == "sync-obsidian":
                   sync_obsidian_events(sys.argv[2:])
               else:
-                  raise RuntimeError("Usage: quickshell-calendar [query|add-task|add-overall-task|edit-overall-task|create-task-list|delete-task-list|add-event|complete-task|edit-task|edit-event|delete-item|undo|add-note|open-note|sync-obsidian]")
+                  raise RuntimeError("Usage: quickshell-calendar [query|parse|add|add-task|add-overall-task|edit-overall-task|create-task-list|delete-task-list|add-event|complete-task|edit-task|edit-event|delete-item|undo|add-note|open-note|sync-obsidian]")
           except Exception as exc:
               print(json.dumps({"ok": False, "error": str(exc)}))
               raise SystemExit(1)

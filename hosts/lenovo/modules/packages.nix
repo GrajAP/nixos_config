@@ -22,7 +22,9 @@
     gitleaks # secret scanning in rebuild.sh
     nodejs_22 # homenest.service ExecStart, auto-update.sh
     sqlite # consistent database snapshot in the restic backup
-    python3 # was in the previous system set; node tooling and scripts expect it
+    (python3.withPackages (ps: [ps.pillow])) # scripts, media creation, PIL rendering
+    ffmpeg # video encoding, drawtext, overlays, audio filters
+    librsvg # rsvg-convert for animated SVG media overlays
     restic # backup timers
     smartmontools # smartd, and manual smartctl
     curl
@@ -98,4 +100,7 @@
     VISUAL = "nvim";
     PAGER = "less -R";
   };
+
+  # Typography for headless media-creation renders (drawtext / rsvg-convert).
+  fonts.packages = [pkgs.inter];
 }

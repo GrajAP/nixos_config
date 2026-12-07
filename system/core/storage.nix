@@ -115,6 +115,7 @@ in {
       # Already trimmed online via "discard"; the weekly fstrim pass on VDO
       # stalls all writes on the drive for many minutes.
       options = [
+        "noatime"
         "discard"
         "X-fstrim.notrim"
         "nofail"

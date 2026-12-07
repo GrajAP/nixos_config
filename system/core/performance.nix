@@ -19,6 +19,10 @@ _: {
     "vm.page-cluster" = 0;
     "vm.watermark_boost_factor" = 0;
     "vm.watermark_scale_factor" = 125;
+    # Cap dirty page cache at 64 MiB / 256 MiB instead of 10%/20% of RAM (~3/6 GiB)
+    # so heavy CI writes flush steadily rather than stalling fsync across the system.
+    "vm.dirty_background_bytes" = 67108864;
+    "vm.dirty_bytes" = 268435456;
   };
 
   # Builds (including the nightly auto-rebuild) yield the CPU and disk to the
