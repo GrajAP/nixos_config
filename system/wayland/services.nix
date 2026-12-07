@@ -43,5 +43,13 @@
     fstrim.enable = true;
   };
 
+  # Persistent catch-up runs fstrim right at boot; on the Samsung 950 PRO root
+  # the trim saturates the disk for many minutes unless it yields to other IO.
+  systemd.services.fstrim.serviceConfig = {
+    IOSchedulingClass = "idle";
+    CPUSchedulingPolicy = "idle";
+    Nice = 19;
+  };
+
   hardware.logitech.wireless.enable = true;
 }
