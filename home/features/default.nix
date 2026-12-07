@@ -14,6 +14,9 @@
 
       # Voice workflows
       ./voice.nix
+
+      # Screen time tracking
+      ./activitywatch.nix
     ]
     ++ lib.optionals heavy [
       # Gaming workflows: fleet.heavy.enable, set per host
