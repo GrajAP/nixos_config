@@ -206,7 +206,6 @@ ShellRoot {
   property var calendarEvents: []
   property var calendarTaskLists: []
   property var calendarCalendars: []
-  property string calendarDebug: ""
   property string calendarTab: "today"
   property string calendarQuickDraft: ""
   property string calendarQuickNotice: ""
@@ -437,7 +436,6 @@ ShellRoot {
     target: "calendar"
     function toggle(): void { root.toggleWidget("calendar"); }
     function refresh(): void { root.refreshCalendar(); }
-    function debug(cmd: string): void { root.calendarDebug = cmd + "#" + Date.now(); }
     function openTab(tab: string): void {
       root.calendarTab = tab;
       if (!root.widgetVisible || root.widgetPage !== "calendar") root.openWidget("calendar");
@@ -1871,10 +1869,12 @@ ShellRoot {
     if (event.startTime) return root.calendarMinutesFromClock(event.startTime, 0);
     return event.task ? 1500 : -1;
   }
+  // Tasks from these lists show only in the Lists tab, never on the
+  // calendar views or in the 3 dated tasks a day limit (kalendarz_spec.md).
   function calendarTaskIsGeneral(event) {
     if (!event || !Boolean(event.task)) return false;
     const category = String(event.source || event.taskListName || "").trim().toLowerCase();
-    return category === "to watch" || category === "ideas";
+    return category === "to watch" || category === "ideas" || category === "bespotted";
   }
   function calendarTaskSortKey(task) {
     if (!task || !task.date) return "9999-99-99";
@@ -1929,7 +1929,7 @@ ShellRoot {
   }
   function agendaOverdueTaskCount() {
     const today = root.dateKey(clock.date);
-    return root.calendarEvents.filter(event => Boolean(event.task) && !Boolean(event.completed) && event.date < today).length;
+    return root.calendarEvents.filter(event => Boolean(event.task) && !Boolean(event.completed) && event.date < today && !root.calendarTaskIsGeneral(event)).length;
   }
   function agendaTodayTaskCount() {
     const today = root.dateKey(clock.date);

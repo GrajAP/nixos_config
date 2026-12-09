@@ -40,6 +40,7 @@ These rules apply to every project, on every machine. Project-level `AGENTS.md` 
 - No comments unless asked, unless a comment explains a non-obvious constraint or workaround.
 - Keep changes scoped to the request. No drive-by refactors, renames, or formatting churn.
 - Never commit or push unless explicitly asked.
+- New projects or tasks you set up for me (e.g. Python homework on lenovo): add a `flake.nix` with a devShell, so the same env works on the dell laptop.
 
 ## Models
 

@@ -742,6 +742,45 @@ def test_quick_add_warns_on_fourth_dated_task():
     assert got["warnings"] == ["4th dated task on Tue 8 Dec (limit 3)"], got
 
 
+def test_hidden_lists_skip_the_dated_task_limit():
+    events = [
+        {"task": True, "date": "2026-12-08", "source": "Tasks"},
+        {"task": True, "date": "2026-12-08", "source": "Bespotted"},
+        {"task": True, "date": "2026-12-08", "source": "To watch"},
+        {"task": True, "date": "2026-12-08", "source": "Ideas"},
+        {"task": True, "date": "2026-12-08", "source": "Tasks", "completed": True},
+    ]
+    assert cal["dated_task_counts"](events) == {"2026-12-08": 1}
+    got = cal["parse_quick"]("jutro mail #bes", date(2026, 12, 7), QUICK_CALENDARS, {"2026-12-08": 3})
+    assert got["warnings"] == [], got
+
+
+def test_clearing_times_makes_event_all_day():
+    timed = crlf("""
+    BEGIN:VCALENDAR
+    VERSION:2.0
+    PRODID:x
+    BEGIN:VEVENT
+    UID:timed-1
+    DTSTAMP:20261201T000000Z
+    DTSTART;TZID=Europe/Warsaw:20261209T090000
+    DTEND;TZID=Europe/Warsaw:20261209T100000
+    SUMMARY:bazan python
+    END:VEVENT
+    END:VCALENDAR
+    """)
+    store[EVENT_HREF] = timed
+    run("edit_event", EVENT_HREF, "2026-12-09", "bazan python")
+    event = Calendar.from_ical(store[EVENT_HREF]).walk("VEVENT")[0]
+    assert event["DTSTART"].dt == date(2026, 12, 9) and not isinstance(event["DTSTART"].dt, datetime)
+    assert event["DTEND"].dt == date(2026, 12, 10)
+    store[EVENT_HREF] = SERIES
+    run("edit_event", "--occurrence=20261109T090000Z", EVENT_HREF, "2026-11-09", "Lecture moved")
+    calendar = Calendar.from_ical(store[EVENT_HREF])
+    starts = {str(item["DTSTART"].dt) for item in recurring_ical_events.of(calendar).between(date(2026, 11, 9), date(2026, 11, 10))}
+    assert starts == {"2026-11-09"}, starts
+
+
 def test_quick_add_writes_task_and_note():
     saved = cal["quick_context"]
     cal["quick_context"] = lambda _fresh: (QUICK_CALENDARS, {})

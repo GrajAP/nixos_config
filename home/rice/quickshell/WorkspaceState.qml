@@ -27,6 +27,21 @@ Item {
     refreshDebounce.restart();
   }
 
+  // Hyprland 0.57 reports special workspaces with a null or missing id, so
+  // derive a stable negative id from the name instead.
+  function workspaceId(workspace) {
+    const id = Number(workspace.id);
+    if (Number.isFinite(id) && id !== 0)
+      return id;
+    const name = String(workspace.name || "");
+    if (name.indexOf("special:") !== 0)
+      return 0;
+    let hash = 0;
+    for (let i = 0; i < name.length; i++)
+      hash = (hash * 31 + name.charCodeAt(i)) % 1000000;
+    return -(1000 + hash);
+  }
+
   function windowAddress(client) {
     const address = String(client.address || "");
     if (address.length === 0 || address.toLowerCase().indexOf("0x") === 0)
@@ -47,10 +62,11 @@ Item {
     const clients = {};
 
     for (const toplevel of toplevels) {
-      if (!toplevel || !toplevel.workspace || Number(toplevel.workspace.id) === 0)
+      if (!toplevel || !toplevel.workspace)
         continue;
-
-      const workspaceId = Number(toplevel.workspace.id);
+      const workspaceId = state.workspaceId(toplevel.workspace);
+      if (workspaceId === 0)
+        continue;
       const key = String(workspaceId);
       if (!clients[key]) clients[key] = [];
       clients[key].push({
@@ -66,9 +82,11 @@ Item {
     const byId = {};
     let maxId = 0;
     for (const workspace of workspaces) {
-      if (!workspace || Number(workspace.id) === 0)
+      if (!workspace)
         continue;
-      const workspaceId = Number(workspace.id);
+      const workspaceId = state.workspaceId(workspace);
+      if (workspaceId === 0)
+        continue;
       const key = String(workspaceId);
       const workspaceClients = clients[key] || [];
       const isFocused = Hyprland.focusedWorkspace

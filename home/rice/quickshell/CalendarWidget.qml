@@ -35,6 +35,10 @@ Item {
   property int overdueCount: 0
   property int undatedCount: 0
   property int todayLanes: 0
+  property string listId: ""
+  property string listQuery: ""
+  property bool listDoneOpen: false
+  property int listDoneCount: 0
   property int weekLanes: 0
 
   // One spacing scale and one type scale for the whole widget.
@@ -111,11 +115,13 @@ Item {
     return String(Math.floor(value / 60)).padStart(2, "0") + ":" + String(value % 60).padStart(2, "0");
   }
   function periodLabel() {
+    if (widget.tab === "lists") return "Lists";
     if (widget.tab === "month") return widget.format(widget.day, "MMMM yyyy");
     if (widget.tab === "week") return widget.format(widget.weekDays[0], "d MMM") + " - " + widget.format(widget.weekDays[6], "d MMM");
     return widget.format(widget.day, "dddd, d MMMM");
   }
   function step(direction) {
+    if (widget.tab === "lists") return;
     if (widget.tab === "month") shell.selectCalendarDate(widget.shiftMonth(widget.day, direction), true);
     else shell.shiftCalendarSelectedDate(widget.tab === "week" ? 7 * direction : direction);
   }
@@ -294,7 +300,7 @@ Item {
         .filter(item => item.task && !item.completed && item.date && item.date < widget.todayKey && !shell.calendarTaskIsGeneral(item))
         .sort((a, b) => a.date.localeCompare(b.date) || String(a.title).localeCompare(String(b.title)));
       const undated = events
-        .filter(item => item.task && !item.completed && !item.date)
+        .filter(item => item.task && !item.completed && !item.date && !shell.calendarTaskIsGeneral(item))
         .sort((a, b) => String(a.source).localeCompare(String(b.source)) || String(a.title).localeCompare(String(b.title)));
       const grid = widget.blockEntries([widget.day], false);
       widget.overdueCount = overdue.length;
@@ -311,9 +317,40 @@ Item {
       widget.weekLanes = grid.lanes;
       widget.sync(weekBlocks, grid.blocks);
       widget.sync(weekStrip, grid.strip);
+    } else if (widget.tab === "lists") {
+      widget.rebuildLists();
     } else {
       widget.rebuildMonth();
     }
+  }
+  // Lists tab: every task list, Ideas and the other lists hidden from the
+  // calendar views included. A search looks through all lists at once.
+  function rebuildLists() {
+    const tasks = shell.calendarEvents.filter(item => item.task);
+    const open = {};
+    const any = {};
+    for (const task of tasks) {
+      any[task.taskListId] = true;
+      if (!task.completed) open[task.taskListId] = (open[task.taskListId] || 0) + 1;
+    }
+    const lists = shell.calendarTaskLists.filter(list => !list.readOnly || any[list.id]).map(list => ({key: list.id, data: {id: list.id, name: list.name, readOnly: list.readOnly, count: open[list.id] || 0}}));
+    lists.unshift({key: "", data: {id: "", name: "All lists", readOnly: true, count: Object.values(open).reduce((sum, value) => sum + value, 0)}});
+    widget.sync(listsModel, lists);
+    if (widget.listId && !shell.calendarTaskLists.some(list => list.id === widget.listId)) widget.listId = "";
+    const needle = widget.fold(widget.listQuery.trim());
+    const shown = tasks.filter(item => needle ? widget.fold(item.title).includes(needle) : (!widget.listId || item.taskListId === widget.listId));
+    const order = (a, b) => (a.date ? 0 : 1) - (b.date ? 0 : 1) || String(a.date || "").localeCompare(String(b.date || ""))
+      || String(a.title || "").localeCompare(String(b.title || ""));
+    const done = shown.filter(item => item.completed).sort(order);
+    widget.listDoneCount = done.length;
+    widget.sync(listOpenModel, widget.rows(shown.filter(item => !item.completed).sort(order)));
+    widget.sync(listDoneModel, widget.rows(widget.listDoneOpen ? done : []));
+  }
+  function addToList(text) {
+    const title = text.trim();
+    if (!title || !widget.listId || widget.busy) return false;
+    shell.runCalendarAction([widget.tool, "add-overall-task", widget.listId, "-", title]);
+    return true;
   }
   function rebuildMonth() {
     const selected = widget.dateOf(widget.day);
@@ -405,12 +442,27 @@ Item {
     shell.runCalendarAction([widget.tool, "add", text]);
   }
   function moveTask(item, key) {
-    if (!widget.busy) shell.runCalendarAction([widget.tool, "edit-overall-task", item.href, key, item.title]);
+    if (widget.busy) return;
+    widget.patchLocal(item, {date: key === "-" ? "" : key});
+    shell.runCalendarAction([widget.tool, "edit-overall-task", item.href, key, item.title]);
+  }
+  // Shows an edit right away; the refresh after the action replaces it with
+  // what the server stored. A series edit changes every occurrence, but only
+  // the edited one moves to the new day.
+  function patchLocal(item, patch) {
+    shell.calendarEvents = shell.calendarEvents.map(event => {
+      if (event.href !== item.href) return event;
+      if (widget.keyOf(event) === widget.keyOf(item)) return Object.assign({}, event, patch);
+      if (!item.recurring) return event;
+      const shared = Object.assign({}, patch);
+      delete shared.date;
+      return Object.assign({}, event, shared);
+    });
   }
   function handleKey(event) {
     const control = event.modifiers & Qt.ControlModifier;
     const alt = event.modifiers & Qt.AltModifier;
-    const tabs = {[Qt.Key_1]: "today", [Qt.Key_2]: "week", [Qt.Key_3]: "month"};
+    const tabs = {[Qt.Key_1]: "today", [Qt.Key_2]: "week", [Qt.Key_3]: "month", [Qt.Key_4]: "lists"};
     if (control && tabs[event.key]) {
       shell.calendarTab = tabs[event.key];
     } else if (alt && event.key === Qt.Key_Left) {
@@ -427,24 +479,6 @@ Item {
     event.accepted = true;
   }
 
-  property var debugRow: null
-  Connections {
-    target: widget.shell
-    function onCalendarDebugChanged() {
-      const cmd = widget.shell.calendarDebug.split("#")[0];
-      const verb = cmd.split(":")[0];
-      const arg = cmd.slice(verb.length + 1);
-      if (verb === "select") {
-        const found = widget.shell.calendarEvents.find(event => event.title === arg);
-        console.log("CALDEBUG select", JSON.stringify(found));
-        if (found) widget.select(JSON.stringify(found));
-      } else if (verb === "clear" && widget.debugRow) {
-        widget.debugRow.debugClear();
-      } else if (verb === "save" && widget.debugRow) {
-        widget.debugRow.save();
-      }
-    }
-  }
   ListModel { id: todayBlocks }
   ListModel { id: todayStrip }
   ListModel { id: weekBlocks }
@@ -454,6 +488,9 @@ Item {
   ListModel { id: notesModel }
   ListModel { id: undatedModel }
   ListModel { id: monthModel }
+  ListModel { id: listsModel }
+  ListModel { id: listOpenModel }
+  ListModel { id: listDoneModel }
 
   Process {
     id: parseProcess
@@ -493,11 +530,15 @@ Item {
     }
     function onCalendarEventsChanged() { Qt.callLater(widget.rebuild); }
     function onCalendarCalendarsChanged() { Qt.callLater(widget.rebuild); }
+    function onCalendarTaskListsChanged() { Qt.callLater(widget.rebuild); }
     function onCalendarNowKeyChanged() { Qt.callLater(widget.rebuild); }
     function onCalendarSelectedDateChanged() { Qt.callLater(widget.rebuild); }
     function onCalendarTabChanged() { Qt.callLater(widget.rebuild); }
   }
   onUndatedOpenChanged: Qt.callLater(widget.rebuild)
+  onListIdChanged: Qt.callLater(widget.rebuild)
+  onListQueryChanged: Qt.callLater(widget.rebuild)
+  onListDoneOpenChanged: Qt.callLater(widget.rebuild)
   Component.onCompleted: {
     widget.rebuild();
     Qt.callLater(() => quickField.forceActiveFocus());
@@ -620,7 +661,9 @@ Item {
     id: row
     required property string json
     property bool overdue: false
+    property bool showDate: false
     readonly property var item: JSON.parse(json)
+    readonly property bool late: row.overdue || (row.showDate && Boolean(row.item.date) && row.item.date < widget.todayKey && !row.item.completed)
     readonly property string rowKey: widget.keyOf(item)
     readonly property bool editing: widget.editingKey === rowKey
     readonly property bool editable: Boolean(item.href) && !item.readOnly && item.source !== "Obsidian"
@@ -641,11 +684,6 @@ Item {
       editError.text = "";
       if (row.editable) Qt.callLater(() => titleField.forceActiveFocus());
     }
-    function debugClear() {
-      console.log("CALDEBUG fields before clear", startField.text, endField.text);
-      startField.text = "";
-      endField.text = "";
-    }
     function toggleEditor() {
       if (item.note) {
         widget.shell.openCalendarNote(item.noteId);
@@ -660,16 +698,18 @@ Item {
       if (title.length === 0) { editError.text = "Title is empty"; return; }
       if (key === "") { editError.text = "Date: use 2026-12-08, 8.12, jutro, pt"; return; }
       const args = [widget.tool];
+      let patch = null;
       if (item.task) {
         args.push("edit-overall-task");
         if (row.repeatValue !== (item.repeat || "none")) args.push("--repeat=" + row.repeatValue);
         args.push(item.href, key, title);
+        patch = {title: title, date: key === "-" ? "" : key};
       } else {
         if (key === "-") { editError.text = "An event needs a date"; return; }
         const start = startField.text.trim();
-        const end = endField.text.trim();
-        if ((start && !/^\d{1,2}:\d{2}$/.test(start)) || (end && !/^\d{1,2}:\d{2}$/.test(end)) || (end && !start)) {
-          editError.text = "Time: use 9:30, or leave both empty for all day";
+        const end = start ? endField.text.trim() : "";
+        if ((start && !/^\d{1,2}:\d{2}$/.test(start)) || (end && !/^\d{1,2}:\d{2}$/.test(end))) {
+          editError.text = "Time: use 9:30, or leave Start empty for all day";
           return;
         }
         args.push("edit-event");
@@ -678,8 +718,18 @@ Item {
         args.push(item.href, key, title);
         if (start) args.push(start.padStart(5, "0"));
         if (end) args.push(end.padStart(5, "0"));
+        const oldLength = widget.minutesOf(item.endTime) - widget.minutesOf(item.startTime);
+        const startMinute = widget.minutesOf(start);
+        patch = {
+          title: title,
+          date: key,
+          allDay: !start,
+          startTime: start ? widget.clock(startMinute) : null,
+          endTime: !start ? null : (end ? widget.clock(widget.minutesOf(end)) : widget.clock(startMinute + (oldLength > 0 ? oldLength : 60))),
+        };
+        if (item.spanEnd) patch = null;
       }
-      console.log("CALDEBUG save args", JSON.stringify(args));
+      if (patch) widget.patchLocal(item, patch);
       widget.closeEditor();
       widget.shell.runCalendarAction(args);
     }
@@ -708,9 +758,9 @@ Item {
         x: widget.s2
         y: widget.s2 + 1
         width: widget.timeColumn - widget.s2
-        text: row.overdue ? widget.format(row.item.date, "d MMM")
+        text: row.overdue || (row.showDate && row.item.date) ? widget.format(row.item.date, "d MMM")
           : (row.item.task || row.item.note ? "" : (row.item.allDay ? "All day" : (row.item.startTime || "")))
-        color: row.overdue ? Theme.danger : widget.shell.secondaryText
+        color: row.late ? Theme.danger : widget.shell.secondaryText
         font.family: Theme.fontSans
         font.pixelSize: widget.textMeta
         elide: Text.ElideRight
@@ -720,7 +770,7 @@ Item {
         y: widget.s2 + 2
         visible: Boolean(row.item.task)
         item: row.item
-        overdue: row.overdue
+        overdue: row.late
       }
       Text {
         visible: Boolean(row.item.note)
@@ -1225,7 +1275,7 @@ Item {
       Row {
         spacing: 2
         Repeater {
-          model: [{id: "today", label: "Today"}, {id: "week", label: "Week"}, {id: "month", label: "Month"}]
+          model: [{id: "today", label: "Today"}, {id: "week", label: "Week"}, {id: "month", label: "Month"}, {id: "lists", label: "Lists"}]
           delegate: Button {
             required property var modelData
             label: modelData.label
@@ -1236,8 +1286,8 @@ Item {
         }
       }
       Item { Layout.preferredWidth: widget.s4 }
-      Button { label: "‹"; quiet: true; onClicked: widget.step(-1) }
-      Button { label: "›"; quiet: true; onClicked: widget.step(1) }
+      Button { visible: widget.tab !== "lists"; label: "‹"; quiet: true; onClicked: widget.step(-1) }
+      Button { visible: widget.tab !== "lists"; label: "›"; quiet: true; onClicked: widget.step(1) }
       Label {
         Layout.leftMargin: widget.s2
         text: widget.periodLabel()
@@ -1245,7 +1295,7 @@ Item {
         font.weight: Font.DemiBold
       }
       Button {
-        visible: widget.day !== widget.todayKey
+        visible: widget.day !== widget.todayKey && widget.tab !== "lists"
         Layout.leftMargin: widget.s2
         label: "Back to today"
         quiet: true
@@ -1294,7 +1344,8 @@ Item {
         Layout.leftMargin: widget.s3
         Layout.preferredHeight: 18
         text: {
-          if (shell.calendarQuickDraft.trim().length === 0) return shell.calendarQuickNotice ? "Added: " + shell.calendarQuickNotice : "Tip: click an empty spot in the grid to add at that time";
+          if (shell.calendarQuickDraft.trim().length === 0) return shell.calendarQuickNotice ? "Added: " + shell.calendarQuickNotice
+            : (widget.tab === "lists" ? "Tip: #list adds to a list, e.g. kupić płyn #dom" : "Tip: click an empty spot in the grid to add at that time");
           if (widget.needsTitle) return "Type a title, then Enter to save";
           if (widget.previewError) return widget.previewError;
           const warnings = widget.preview && widget.preview.warnings.length > 0 ? "   ·   " + widget.preview.warnings.join("   ·   ") : "";
@@ -1348,7 +1399,6 @@ Item {
               border.width: 1
               ItemRow {
                 id: selectedRow
-                Component.onCompleted: widget.debugRow = selectedRow
                 x: 1
                 y: 1
                 width: parent.width - 2
@@ -1414,6 +1464,154 @@ Item {
       strip: weekStrip
       lanes: widget.weekLanes
       headers: true
+    }
+
+    RowLayout {
+      visible: widget.tab === "lists"
+      Layout.fillWidth: true
+      Layout.fillHeight: true
+      spacing: widget.s6
+
+      ScrollView {
+        Layout.preferredWidth: 260
+        Layout.fillHeight: true
+        contentWidth: availableWidth
+        clip: true
+
+        ColumnLayout {
+          width: parent.width
+          spacing: 2
+          Repeater {
+            model: listsModel
+            delegate: Rectangle {
+              id: listRow
+              required property string json
+              readonly property var list: JSON.parse(json)
+              readonly property bool current: widget.listId === list.id && widget.listQuery.trim().length === 0
+              Layout.fillWidth: true
+              implicitHeight: 36
+              radius: 8
+              color: current ? widget.shell.hoverSurface : (listMouse.containsMouse ? Qt.rgba(1, 1, 1, 0.03) : "transparent")
+              Dot {
+                visible: listRow.list.id.length > 0
+                x: widget.s3
+                anchors.verticalCenter: parent.verticalCenter
+                tint: widget.calendarColor({calendarId: listRow.list.id})
+                ring: true
+              }
+              Text {
+                x: widget.s3 + 16
+                anchors.verticalCenter: parent.verticalCenter
+                width: parent.width - x - 40
+                text: listRow.list.name + (listRow.list.readOnly && listRow.list.id ? "  (read-only)" : "")
+                elide: Text.ElideRight
+                color: listRow.current ? Theme.text : widget.shell.secondaryText
+                font.family: Theme.fontSans
+                font.pixelSize: widget.textBody - 1
+                font.weight: listRow.current ? Font.DemiBold : Font.Normal
+              }
+              Text {
+                anchors.right: parent.right
+                anchors.rightMargin: widget.s3
+                anchors.verticalCenter: parent.verticalCenter
+                text: listRow.list.count
+                color: Theme.muted
+                font.family: Theme.fontSans
+                font.pixelSize: widget.textMeta
+              }
+              MouseArea {
+                id: listMouse
+                anchors.fill: parent
+                hoverEnabled: true
+                cursorShape: Qt.PointingHandCursor
+                onClicked: {
+                  listSearch.text = "";
+                  widget.listId = listRow.list.id;
+                  widget.editingKey = "";
+                }
+              }
+            }
+          }
+        }
+      }
+
+      ColumnLayout {
+        Layout.fillWidth: true
+        Layout.fillHeight: true
+        Layout.maximumWidth: 860
+        spacing: widget.s3
+
+        Field {
+          id: listSearch
+          Layout.fillWidth: true
+          placeholderText: "Search tasks in all lists"
+          onTextChanged: widget.listQuery = text
+          Keys.onEscapePressed: event => {
+            if (text.length > 0) { text = ""; event.accepted = true; }
+            else event.accepted = false;
+          }
+          Keys.onPressed: event => widget.handleKey(event)
+        }
+        Field {
+          id: listAdd
+          readonly property var current: shell.calendarTaskLists.find(list => list.id === widget.listId)
+          visible: widget.listQuery.trim().length === 0 && Boolean(current) && !current.readOnly
+          Layout.fillWidth: true
+          placeholderText: current ? "Add to " + current.name + ", Enter to save" : ""
+          Keys.onReturnPressed: if (widget.addToList(text)) text = ""
+          Keys.onEnterPressed: if (widget.addToList(text)) text = ""
+          Keys.onPressed: event => widget.handleKey(event)
+        }
+        Text {
+          Layout.leftMargin: widget.s2
+          text: widget.listQuery.trim().length > 0
+            ? listOpenModel.count + widget.listDoneCount + " found in all lists"
+            : (widget.listId ? "" : "Pick a list on the left to add tasks to it")
+          visible: text.length > 0
+          color: Theme.muted
+          font.family: Theme.fontSans
+          font.pixelSize: widget.textMeta
+        }
+
+        ScrollView {
+          Layout.fillWidth: true
+          Layout.fillHeight: true
+          contentWidth: availableWidth
+          clip: true
+
+          ColumnLayout {
+            width: parent.width
+            spacing: 2
+            Repeater {
+              model: listOpenModel
+              delegate: ItemRow { showDate: true }
+            }
+            Text {
+              visible: listOpenModel.count === 0
+              Layout.leftMargin: widget.s2
+              Layout.topMargin: widget.s2
+              text: widget.listQuery.trim().length > 0 ? "No open task matches" : "Nothing to do here"
+              color: Theme.muted
+              font.family: Theme.fontSans
+              font.pixelSize: widget.textBody - 1
+            }
+            Section {
+              visible: widget.listDoneCount > 0
+              text: "COMPLETED  " + widget.listDoneCount + "   " + (widget.listDoneOpen ? "▾" : "▸")
+              MouseArea {
+                anchors.fill: parent
+                cursorShape: Qt.PointingHandCursor
+                onClicked: widget.listDoneOpen = !widget.listDoneOpen
+              }
+            }
+            Repeater {
+              model: listDoneModel
+              delegate: ItemRow { showDate: true }
+            }
+            Item { Layout.preferredHeight: widget.s6 }
+          }
+        }
+      }
     }
 
     ColumnLayout {

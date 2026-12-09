@@ -1443,6 +1443,7 @@ if True:
           ("co", "rok"): "yearly", ("yearly",): "yearly",
       }
       DATED_TASK_LIMIT = 3
+      HIDDEN_TASK_LISTS = {"ideas", "to watch", "bespotted"}
 
       def fold(text):
           text = unicodedata.normalize("NFKD", text.replace("ł", "l").replace("Ł", "L"))
@@ -1578,7 +1579,7 @@ if True:
               day = start = repeat = None
           if repeat and not day:
               raise RuntimeError("A repeating task needs a date")
-          if kind == "task" and day and dated_tasks:
+          if kind == "task" and day and dated_tasks and fold(calendar["name"]).strip() not in HIDDEN_TASK_LISTS:
               count = dated_tasks.get(day.isoformat(), 0)
               if count >= DATED_TASK_LIMIT:
                   result["warnings"].append(f"{ordinal(count + 1)} dated task on {short_day(day)} (limit {DATED_TASK_LIMIT})")
@@ -1603,7 +1604,7 @@ if True:
       def dated_task_counts(events):
           counts = {}
           for item in events:
-              if item.get("task") and not item.get("completed") and item.get("date"):
+              if item.get("task") and not item.get("completed") and item.get("date") and fold(item.get("source") or "").strip() not in HIDDEN_TASK_LISTS:
                   counts[item["date"]] = counts.get(item["date"], 0) + 1
           return counts
 

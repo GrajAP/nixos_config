@@ -19,8 +19,9 @@ Android phones configured around them.
 | `poco-x4-pro-5g` | test phone, USB to lenovo | `adb devices` on lenovo |
 | `grajpap-9a` | Pixel 9a | `adb devices` on the host it is docked to |
 
-Root SSH on lenovo is disabled; the `Host lenovo`/`lenovo-ts` aliases
-(`User root`) are dead, use `lenovo-user*`, and `lenovo-admin-ts` for anything that needs sudo or the production Docker.
+Root SSH on lenovo is disabled. On the PC, `lenovo`/`lenovo-ts` are aliases
+of `lenovo-user`/`lenovo-user-ts` (user `grajpap`, `IdentitiesOnly yes`); use
+`lenovo-admin-ts` for anything that needs sudo or the production Docker.
 
 ## Desktop profiles
 
