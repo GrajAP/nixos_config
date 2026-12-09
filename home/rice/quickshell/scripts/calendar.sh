@@ -1418,15 +1418,23 @@ if True:
           print(json.dumps({"ok": True, "type": "task", "undated": due_day is None, "edited": True, "undoable": True}))
 
       def add_event(args):
-          options, args = split_options(args, {"repeat"})
+          options, args = split_options(args, {"repeat", "calendar"})
           if len(args) < 2:
-              raise RuntimeError("Usage: quickshell-calendar add-event [--repeat=weekly] YYYY-MM-DD title [HH:MM] [HH:MM]")
+              raise RuntimeError("Usage: quickshell-calendar add-event [--repeat=weekly] [--calendar=href] YYYY-MM-DD title [HH:MM] [HH:MM]")
           compact_date(args[0])
           title, start_clock, end_clock = split_event_title(args[1:])
           repeat = parse_repeat(options.get("repeat"))
           extra_lines = [f"RRULE:FREQ={repeat.upper()}"] if repeat not in (None, "none") else None
+          if options.get("calendar"):
+              calendar = next((item for item in discover_calendars() if item["href"] == options["calendar"]), None)
+              if not calendar or "VEVENT" not in calendar["components"]:
+                  raise RuntimeError("Unknown calendar")
+              if calendar["readOnly"]:
+                  raise RuntimeError(f"{calendar['displayName']} is read-only")
+          else:
+              calendar = choose_calendar("VEVENT")
           uid = f"{uuid.uuid4()}@quickshell"
-          href, etag = put_ics(choose_calendar("VEVENT"), event_ics(uid, args[0], title, start_clock, end_clock, extra_lines))
+          href, etag = put_ics(calendar, event_ics(uid, args[0], title, start_clock, end_clock, extra_lines))
           save_undo({"mode": "created", "href": href, "etag": etag})
           print(json.dumps({"ok": True, "type": "event", "undoable": True}))
 

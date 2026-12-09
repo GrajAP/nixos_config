@@ -665,6 +665,24 @@ def test_events_carry_calendar_and_read_only():
     assert by_name["Personal"] == {"id": f"{HOME_HREF}personal/", "name": "Personal", "components": ["VEVENT", "VTODO"], "readOnly": False, "color": "#0082c9"}
 
 
+def test_add_event_to_chosen_calendar():
+    store.clear()
+    run("add_event", f"--calendar={HOME_HREF}personal/", "2026-12-09", "Gym", "18:15", "19:45")
+    (href, ics), = store.items()
+    assert href.startswith(f"{HOME_HREF}personal/"), href
+    event = Calendar.from_ical(ics).walk("VEVENT")[0]
+    assert event["DTSTART"].dt.strftime("%H:%M") == "18:15"
+    assert event["DTEND"].dt.strftime("%H:%M") == "19:45"
+    for target, message in ((f"{HOME_HREF}google/", "Google is read-only"), (f"{HOME_HREF}tasks/", "Unknown calendar")):
+        try:
+            run("add_event", f"--calendar={target}", "2026-12-09", "Gym", "18:00", "19:00")
+        except RuntimeError as error:
+            assert message in str(error), error
+        else:
+            raise AssertionError(f"wrote to {target}")
+    assert len(store) == 1
+
+
 def test_read_only_calendar_refuses_writes():
     href = f"{HOME_HREF}google/invite.ics"
     store[href] = GOOGLE_EVENT

@@ -226,6 +226,7 @@ Item {
           start: block.start,
           end: block.end,
           before: Boolean(block.before),
+          movable: !item.task && Boolean(item.href) && !item.readOnly && item.source !== "Obsidian" && !block.before && !block.after,
           column: block.column,
           columns: block.columns,
           title: item.title || "",
@@ -382,21 +383,35 @@ Item {
     widget.sync(monthModel, cells);
   }
 
-  // The quick-add text for a clicked slot, in words the grammar reads back to
-  // the same day: dziś/jutro, a weekday for the next six days, else the date.
-  function slotText(key, minute) {
-    let word = key;
-    const ahead = Math.round((widget.dateOf(key) - widget.dateOf(widget.todayKey)) / 86400000);
-    if (ahead === 0) word = "dziś";
-    else if (ahead === 1) word = "jutro";
-    else if (ahead > 1 && ahead < 7) word = ["nd", "pn", "wt", "śr", "czw", "pt", "sb"][widget.dateOf(key).getDay()];
-    return word + " " + widget.clock(minute) + "-" + widget.clock(Math.min(minute + 60, 1439)) + " ";
+  // Calendars a new event can go to; the default matches calendar.sh.
+  readonly property var eventCalendars: (shell.calendarCalendars || []).filter(cal => !cal.readOnly && (cal.components || []).includes("VEVENT"))
+  function defaultEventCalendar() {
+    const calendars = widget.eventCalendars;
+    for (const name of ["synced calendar", "personal"]) {
+      const found = calendars.find(cal => widget.fold(cal.name) === name);
+      if (found) return found.id;
+    }
+    return calendars.length > 0 ? calendars[0].id : "";
   }
-  function addAt(key, minute) {
-    widget.closeEditor();
-    quickField.text = widget.slotText(key, minute);
-    quickField.forceActiveFocus();
-    quickField.cursorPosition = quickField.text.length;
+  function addEvent(key, start, end, title, calendarId) {
+    if (widget.busy || !title.trim()) return false;
+    const args = [widget.tool, "add-event"];
+    if (calendarId) args.push("--calendar=" + calendarId);
+    args.push(key, title.trim(), widget.clock(start), widget.clock(end));
+    shell.runCalendarAction(args);
+    return true;
+  }
+  // Drag on the grid: a series moves as a whole, the same as the editor.
+  function moveEvent(item, key, start, end) {
+    if (widget.busy) return;
+    const startTime = widget.clock(start);
+    const endTime = widget.clock(end);
+    if (key === item.date && startTime === item.startTime && endTime === item.endTime) return;
+    const args = [widget.tool, "edit-event"];
+    if (item.recurring && item.recurrenceId) args.push("--occurrence=" + item.recurrenceId);
+    args.push(item.href, key, item.title, startTime, endTime);
+    widget.patchLocal(item, {date: key, startTime: startTime, endTime: endTime});
+    shell.runCalendarAction(args);
   }
 
   // Same date words as the quick-add grammar in calendar.sh, for the editor's
@@ -947,7 +962,30 @@ Item {
     // 9:00 to 24:00 fills the view; the night is there above, by scrolling.
     readonly property real hourHeight: Math.max(widget.hourHeight, flick.height / (24 - widget.dayStartHour))
     property bool userScrolled: false
+    // The slot being picked with the mouse, in minutes; selDay -1 = none.
+    property int selDay: -1
+    property int selStart: 0
+    property int selEnd: 0
+    property bool selecting: false
+    property bool formOpen: false
     spacing: 0
+
+    function minuteAt(y, step) {
+      return Math.max(0, Math.min(1440, Math.round(y / grid.hourHeight * 60 / step) * step));
+    }
+    function dayAt(x) {
+      return Math.max(0, Math.min(grid.days.length - 1, Math.floor((x - grid.gutter) / grid.columnWidth)));
+    }
+    function clearSlot() {
+      grid.selDay = -1;
+      grid.selecting = false;
+      grid.formOpen = false;
+      slotTitle.text = "";
+    }
+    function saveSlot() {
+      if (widget.addEvent(grid.days[grid.selDay], grid.selStart, grid.selEnd, slotTitle.text, slotForm.calendarId))
+        grid.clearSlot();
+    }
 
     // Opens at 9:00, or earlier when something visible starts before it,
     // but never above 6:00. Later data refreshes leave the scroll alone.
@@ -964,6 +1002,7 @@ Item {
       if (!grid.userScrolled) Qt.callLater(grid.scrollToStart);
     }
     onFirstDayChanged: {
+      grid.clearSlot();
       grid.userScrolled = false;
       grid.rescroll();
     }
@@ -1146,14 +1185,46 @@ Item {
           color: Qt.rgba(Theme.text.r, Theme.text.g, Theme.text.b, 0.06)
         }
       }
+      // Press and drag selects a range in 15 min steps; a plain click picks
+      // the hour there. Either way a small form asks for the title.
       MouseArea {
+        id: slotMouse
+        property int anchorMinute: 0
+        property real pressY: 0
+        property bool moved: false
         anchors.fill: parent
         anchors.leftMargin: grid.gutter
         cursorShape: Qt.CrossCursor
-        onClicked: mouse => {
-          const index = Math.max(0, Math.min(grid.days.length - 1, Math.floor(mouse.x / grid.columnWidth)));
-          widget.addAt(grid.days[index], Math.floor(mouse.y / grid.hourHeight * 2) * 30);
+        preventStealing: true
+        onPressed: mouse => {
+          widget.closeEditor();
+          slotMouse.pressY = mouse.y;
+          slotMouse.moved = false;
+          slotMouse.anchorMinute = Math.floor(mouse.y / grid.hourHeight * 4) * 15;
+          grid.selDay = grid.dayAt(mouse.x + grid.gutter);
+          grid.selStart = slotMouse.anchorMinute;
+          grid.selEnd = slotMouse.anchorMinute + 15;
+          grid.formOpen = false;
+          grid.selecting = true;
         }
+        onPositionChanged: mouse => {
+          if (!grid.selecting) return;
+          if (Math.abs(mouse.y - slotMouse.pressY) > 4) slotMouse.moved = true;
+          if (!slotMouse.moved) return;
+          const minute = grid.minuteAt(mouse.y, 15);
+          grid.selStart = Math.min(slotMouse.anchorMinute, minute);
+          grid.selEnd = Math.max(slotMouse.anchorMinute + 15, minute);
+        }
+        onReleased: {
+          if (!grid.selecting) return;
+          grid.selecting = false;
+          if (!slotMouse.moved) {
+            grid.selStart = Math.min(1380, Math.floor(slotMouse.pressY / grid.hourHeight * 2) * 30);
+            grid.selEnd = grid.selStart + 60;
+          }
+          grid.formOpen = true;
+        }
+        onCanceled: grid.clearSlot()
       }
       Repeater {
         model: grid.blocks
@@ -1164,10 +1235,16 @@ Item {
           readonly property real slot: (grid.columnWidth - 6) / info.columns
           readonly property bool selected: widget.editingKey === info.key
           readonly property bool tight: height < 36
-          x: grid.gutter + info.dayIndex * grid.columnWidth + 3 + info.column * slot
-          y: info.start / 60 * grid.hourHeight + 1
-          width: slot - 2
-          height: Math.max(info.end - info.start, widget.minBlockMinutes) / 60 * grid.hourHeight - 2
+          // While dragged the block shows where it will land, full width.
+          property int dragDay: -1
+          property int dragStart: 0
+          property int dragEnd: 0
+          readonly property bool dragging: dragDay >= 0
+          x: grid.gutter + (dragging ? dragDay : info.dayIndex) * grid.columnWidth + 3 + (dragging ? 0 : info.column * slot)
+          y: (dragging ? dragStart : info.start) / 60 * grid.hourHeight + 1
+          width: dragging ? grid.columnWidth - 6 : slot - 2
+          height: Math.max(dragging ? dragEnd - dragStart : info.end - info.start, widget.minBlockMinutes) / 60 * grid.hourHeight - 2
+          z: dragging ? 8 : 0
           radius: 5
           clip: true
           color: widget.tint(info.color, blockMouse.containsMouse || selected ? 0.36 : 0.22)
@@ -1180,12 +1257,58 @@ Item {
             height: parent.height
             color: block.info.color
           }
+          // Drag moves the event (to another day too, in Week); the bottom
+          // edge changes its length. A plain click opens it as before.
           MouseArea {
             id: blockMouse
+            property string mode: ""
+            property real pressX: 0
+            property real pressY: 0
             anchors.fill: parent
             hoverEnabled: true
-            cursorShape: Qt.PointingHandCursor
-            onClicked: grid.days.length > 1 ? widget.openDay(block.info.day, block.info.json) : widget.select(block.info.json)
+            preventStealing: block.info.movable
+            cursorShape: mode === "move" ? Qt.ClosedHandCursor
+              : (block.info.movable && containsMouse && mouseY > block.height - 8 ? Qt.SizeVerCursor : Qt.PointingHandCursor)
+            onPressed: mouse => {
+              const point = mapToItem(flick.contentItem, mouse.x, mouse.y);
+              blockMouse.pressX = point.x;
+              blockMouse.pressY = point.y;
+              blockMouse.mode = block.info.movable && mouse.y > block.height - 8 ? "resize-armed" : "armed";
+            }
+            onPositionChanged: mouse => {
+              if (!pressed || !block.info.movable || blockMouse.mode === "") return;
+              const point = mapToItem(flick.contentItem, mouse.x, mouse.y);
+              if (blockMouse.mode.endsWith("armed")) {
+                if (Math.abs(point.x - blockMouse.pressX) + Math.abs(point.y - blockMouse.pressY) < 6) return;
+                blockMouse.mode = blockMouse.mode === "resize-armed" ? "resize" : "move";
+                grid.clearSlot();
+              }
+              if (blockMouse.mode === "resize") {
+                block.dragDay = block.info.dayIndex;
+                block.dragStart = block.info.start;
+                block.dragEnd = Math.max(block.info.start + 15, grid.minuteAt(point.y, 15));
+                return;
+              }
+              const length = block.info.end - block.info.start;
+              const shift = Math.round((point.y - blockMouse.pressY) / grid.hourHeight * 4) * 15;
+              block.dragDay = grid.days.length > 1 ? grid.dayAt(point.x) : block.info.dayIndex;
+              block.dragStart = Math.max(0, Math.min(1440 - length, block.info.start + shift));
+              block.dragEnd = block.dragStart + length;
+            }
+            onReleased: {
+              const mode = blockMouse.mode;
+              blockMouse.mode = "";
+              if (mode === "move" || mode === "resize") {
+                widget.moveEvent(JSON.parse(block.info.json), grid.days[block.dragDay], block.dragStart, block.dragEnd);
+                block.dragDay = -1;
+              } else if (mode !== "") {
+                grid.days.length > 1 ? widget.openDay(block.info.day, block.info.json) : widget.select(block.info.json);
+              }
+            }
+            onCanceled: {
+              blockMouse.mode = "";
+              block.dragDay = -1;
+            }
           }
           Check {
             id: blockCheck
@@ -1215,11 +1338,134 @@ Item {
               font.weight: Font.Medium
             }
             Text {
-              visible: !block.tight && block.info.time.length > 0 && block.height >= 40
-              text: block.info.time
+              visible: block.dragging || (!block.tight && block.info.time.length > 0 && block.height >= 40)
+              text: block.dragging ? widget.clock(block.dragStart) + " - " + widget.clock(block.dragEnd) : block.info.time
               color: widget.shell.secondaryText
               font.family: Theme.fontSans
               font.pixelSize: widget.textSmall - 1
+            }
+          }
+        }
+      }
+      Rectangle {
+        visible: grid.selDay >= 0
+        x: grid.gutter + grid.selDay * grid.columnWidth + 3
+        y: grid.selStart / 60 * grid.hourHeight + 1
+        width: grid.columnWidth - 6
+        height: Math.max(2, (grid.selEnd - grid.selStart) / 60 * grid.hourHeight - 2)
+        z: 6
+        radius: 5
+        color: Theme.accentSoft
+        border.color: Theme.accent
+        border.width: 1.5
+        Text {
+          x: widget.s2
+          y: widget.s1
+          visible: parent.height > 16
+          text: widget.clock(grid.selStart) + " - " + widget.clock(grid.selEnd)
+          color: Theme.text
+          font.family: Theme.fontSans
+          font.pixelSize: widget.textSmall
+          font.weight: Font.Medium
+        }
+      }
+      Rectangle {
+        id: slotForm
+        property string calendarId: ""
+        readonly property real below: grid.selEnd / 60 * grid.hourHeight + 6
+        visible: grid.formOpen && grid.selDay >= 0
+        width: Math.min(340, flick.width - grid.gutter - 8)
+        height: slotColumn.implicitHeight + 2 * widget.s3
+        x: Math.max(grid.gutter, Math.min(flick.width - width - 4, grid.gutter + grid.selDay * grid.columnWidth + 3))
+        // Under the range, or above it when it would fall off the view.
+        y: below + height <= flick.contentY + flick.height ? below
+          : Math.max(flick.contentY + 4, grid.selStart / 60 * grid.hourHeight - height - 6)
+        z: 10
+        radius: 10
+        color: Theme.surface
+        border.color: Theme.border
+        border.width: 1
+        onVisibleChanged: {
+          if (!visible) return;
+          if (!widget.eventCalendars.some(cal => cal.id === slotForm.calendarId)) slotForm.calendarId = widget.defaultEventCalendar();
+          slotTitle.forceActiveFocus();
+        }
+        MouseArea { anchors.fill: parent }
+        ColumnLayout {
+          id: slotColumn
+          x: widget.s3
+          y: widget.s3
+          width: parent.width - 2 * widget.s3
+          spacing: widget.s2
+          Text {
+            Layout.fillWidth: true
+            text: grid.selDay >= 0 ? widget.format(grid.days[grid.selDay], "ddd d MMM") + "  ·  " + widget.clock(grid.selStart) + " - " + widget.clock(grid.selEnd) : ""
+            color: widget.shell.secondaryText
+            font.family: Theme.fontSans
+            font.pixelSize: widget.textSmall
+          }
+          Field {
+            id: slotTitle
+            Layout.fillWidth: true
+            placeholderText: "Event title"
+            Keys.onReturnPressed: grid.saveSlot()
+            Keys.onEnterPressed: grid.saveSlot()
+            Keys.onEscapePressed: grid.clearSlot()
+          }
+          Flow {
+            Layout.fillWidth: true
+            visible: widget.eventCalendars.length > 1
+            spacing: widget.s1
+            Repeater {
+              model: widget.eventCalendars
+              delegate: Rectangle {
+                required property var modelData
+                readonly property bool chosen: modelData.id === slotForm.calendarId
+                width: calendarRow.implicitWidth + 2 * widget.s2
+                height: 26
+                radius: 13
+                color: chosen ? widget.tint(widget.calendarColor({calendarId: modelData.id}), 0.3) : (calendarMouse.containsMouse ? widget.shell.hoverSurface : "transparent")
+                border.color: chosen ? widget.calendarColor({calendarId: modelData.id}) : Theme.border
+                border.width: 1
+                Row {
+                  id: calendarRow
+                  anchors.centerIn: parent
+                  spacing: widget.s1 + 2
+                  Dot {
+                    anchors.verticalCenter: parent.verticalCenter
+                    tint: widget.calendarColor({calendarId: modelData.id})
+                  }
+                  Text {
+                    text: modelData.name
+                    color: Theme.text
+                    font.family: Theme.fontSans
+                    font.pixelSize: widget.textSmall
+                  }
+                }
+                MouseArea {
+                  id: calendarMouse
+                  anchors.fill: parent
+                  hoverEnabled: true
+                  cursorShape: Qt.PointingHandCursor
+                  onClicked: slotForm.calendarId = modelData.id
+                }
+              }
+            }
+          }
+          RowLayout {
+            Layout.fillWidth: true
+            spacing: widget.s2
+            Item { Layout.fillWidth: true }
+            Button {
+              label: "Cancel"
+              quiet: true
+              onClicked: grid.clearSlot()
+            }
+            Button {
+              label: "Add"
+              active: true
+              enabledButton: slotTitle.text.trim().length > 0 && !widget.busy
+              onClicked: grid.saveSlot()
             }
           }
         }
@@ -1345,7 +1591,7 @@ Item {
         Layout.preferredHeight: 18
         text: {
           if (shell.calendarQuickDraft.trim().length === 0) return shell.calendarQuickNotice ? "Added: " + shell.calendarQuickNotice
-            : (widget.tab === "lists" ? "Tip: #list adds to a list, e.g. kupić płyn #dom" : "Tip: click an empty spot in the grid to add at that time");
+            : (widget.tab === "lists" ? "Tip: #list adds to a list, e.g. kupić płyn #dom" : "Tip: drag in the grid to add an event there, drag an event to move it");
           if (widget.needsTitle) return "Type a title, then Enter to save";
           if (widget.previewError) return widget.previewError;
           const warnings = widget.preview && widget.preview.warnings.length > 0 ? "   ·   " + widget.preview.warnings.join("   ·   ") : "";
