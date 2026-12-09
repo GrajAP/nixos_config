@@ -297,6 +297,12 @@
     singleton Theme 1.0 Theme.qml
     singleton WorkspaceState 1.0 WorkspaceState.qml
     AudioWidget 1.0 AudioWidget.qml
+    Bar 1.0 Bar.qml
+    NotificationHistoryWindow 1.0 NotificationHistoryWindow.qml
+    NotificationPopup 1.0 NotificationPopup.qml
+    OsdWindow 1.0 OsdWindow.qml
+    ToolStatusWindow 1.0 ToolStatusWindow.qml
+    WidgetWindow 1.0 WidgetWindow.qml
     BarWorkspaceList 1.0 BarWorkspaceList.qml
     BatteryWidget 1.0 BatteryWidget.qml
     CalendarWidget 1.0 CalendarWidget.qml
@@ -346,6 +352,30 @@
     {
       name = "AudioWidget.qml";
       path = ./AudioWidget.qml;
+    }
+    {
+      name = "Bar.qml";
+      path = ./Bar.qml;
+    }
+    {
+      name = "NotificationHistoryWindow.qml";
+      path = ./NotificationHistoryWindow.qml;
+    }
+    {
+      name = "NotificationPopup.qml";
+      path = ./NotificationPopup.qml;
+    }
+    {
+      name = "OsdWindow.qml";
+      path = ./OsdWindow.qml;
+    }
+    {
+      name = "ToolStatusWindow.qml";
+      path = ./ToolStatusWindow.qml;
+    }
+    {
+      name = "WidgetWindow.qml";
+      path = ./WidgetWindow.qml;
     }
     {
       name = "BarWorkspaceList.qml";
