@@ -5,27 +5,17 @@ description: Remove AI slop from code and copy. Use when the user asks to clean 
 
 # Unslop
 
-Kill low-signal artifacts while preserving behavior and intent. First-person voice for prose, repo-agnostic for code: detect the repo's own conventions instead of assuming a stack.
+Remove the AI junk from code and text without changing what it does or means. Follow the repo's style. For text, write in first person.
 
-## Workflow
+1. Comments: delete the ones that repeat the code. Keep constraints, workarounds and ticket links.
+2. Dead code: unused imports, variables, props, helpers, commented-out blocks, placeholder branches.
+3. Text, docs, UI: cut filler ("certainly", "in summary", "it's worth noting"), hedging and intros. Short sentences, conclusion first. Over 20 words: split it or cut it.
+4. Dashes: no em or en dashes anywhere. Use a comma, colon or hyphen.
+5. Run the repo's format, lint and typecheck. Nothing should work differently.
 
-1. **Triage**: scan for redundancy, dead code, filler prose, dash abuse, style drift. Match the repo's conventions, whatever the stack.
-2. **Comments, code**: delete restatement (name already says it). Keep constraints, workarounds, and tickets.
-3. **Dead code**: remove unused imports, variables, props, helpers, commented-out blocks, placeholder branches.
-4. **Copy, docs, UI strings**: cut filler ("certainly", "in summary", "it's worth noting"), hedges, and redundant intros. Short sentences, conclusion first.
-5. **Dashes**: remove every em dash and en dash, in prose, comments, docs, and UI strings. Replace with ",", ":" or "-".
-6. **Validate**: run the repo's checks (format, lint, typecheck). Behavior must be unchanged outside cleanup.
+## Careful
 
-## Decision checklist
-
-- Comment explains why: keep. Paraphrases the code: delete.
-- Unreferenced: delete.
-- Removing it changes behavior or tests: stop, keep or re-check.
-- Sentence over 20 words: split or cut.
-- Em or en dash found: replace per rule 5.
-
-## Guardrails
-
-- No drive-by refactors or formatting churn beyond what was asked.
-- Keep any workaround the user asked to preserve.
-- If the repo has its own style guide, it wins over everything here.
+- If removing something changes behavior or tests, stop and check again.
+- Only clean what I asked for, no refactors on the side.
+- Keep workarounds I told you to keep.
+- If the repo has a style guide, it beats this file.

@@ -5,17 +5,17 @@ description: Prove that work actually works with evidence. Use when I ask to sho
 
 # Show your work
 
-Claims need evidence attached, in whatever surface this task touched.
+Don't tell me it works, show me.
 
-1. Code: run the real check or test command and quote the minimal output that proves it. Screenshots of terminals count only after the command is named.
-2. UI: with T3 preview tools, take the screenshot and reference the exact state: what is on screen and why it proves the point. Recording it is better than describing it.
-3. Infra: show the service state (`systemctl status`), the log line, or the probe output that says the machine is actually in the claimed state.
-4. PR: link the PR or commit hash, so the evidence stays reachable after the thread ends.
+1. Code: run the real test or check and paste the part of the output that proves it. If it's a terminal screenshot, say which command it was.
+2. UI: take a screenshot with the T3 preview tools and say what I'm looking at. A recording is even better.
+3. Infra: `systemctl status`, a log line or a probe, something that shows the machine is really in that state.
+4. PR: link it, or give the commit hash, so I can find it later.
 
-## Output shape
+## Answer like this
 
 - What changed: one line.
-- Proof: one bullet per claim, each with the command, link, or screenshot that backs it.
-- Not covered: name what you did not verify, especially things I cannot check from here.
+- Proof: one bullet per claim, with the command, link or screenshot.
+- Not checked: what you didn't test, especially if I can't see it from here.
 
-A failed test shown honestly is worth more than a claim of success: report the failure and the next step, never paint it green.
+If a test fails, show it and say what's next. That's still better than telling me it's fine.

@@ -5,12 +5,12 @@ description: Publish a self-contained HTML file to lenovo over tailscale and ret
 
 # HTML upload to lenovo
 
-Upload HTML plan files to the fleet server and get back one tailnet URL. The
-server side is already built: lenovo's Caddy serves `/var/lib/html-plans` at
+Put an HTML file on lenovo and give me the link. Caddy there already serves
+`/var/lib/html-plans` at
 
     https://lenovo.tail138448.ts.net/plans/<name>.html
 
-reachable from any tailnet device: PC, dell, either phone.
+and it opens on the PC, dell and both phones.
 
 ## Workflow
 
@@ -35,12 +35,10 @@ reachable from any tailnet device: PC, dell, either phone.
 
 ## Rules
 
-- The URL is the deliverable: write it plainly inline so I can tap it, no
-  attached screenshots of the page.
+- I only need the link, as plain text so I can tap it. No screenshots.
 - If the first upload fails with a permission error, tell me; do not improvise
   a home directory or retry into a different path.
 - This is for web pages only: never upload other file types through this path.
   Overwrite `<slug>.html` for updates, use a fresh slug for a new artifact.
-- The page is a tailnet-private artifact, not a secret leak: if it embeds real
-  private data (tokens, addresses, logs), confirm with a one line warning
-  before uploading.
+- Only my devices can open it, but if there's private data inside (tokens,
+  addresses, logs), warn me in one line and wait for my ok before uploading.

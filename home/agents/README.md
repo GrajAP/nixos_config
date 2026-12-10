@@ -1,40 +1,37 @@
-# Fleet-wide agent skills
+# My agent setup
 
-One source of truth for global AI-agent instructions and skills, synced to every
-harness on every machine (opencode, claude code, codex, and the agent-agnostic
-`~/.agents` location).
+Rules and skills for the AI agents I use: Claude Code, Codex, OpenCode and Gemini. NixOS links them on all my machines, so I change something once and every agent gets it.
 
-## Layout
+- `AGENTS.md`: how agents should work with me
+- `skills/`: one folder per skill
+- `skills.nix`: list of skills and where they go
+- `default.nix`: home-manager module that links everything
 
-- `AGENTS.md` - global instructions loaded by agents that support a global instructions file.
-- `skills/<name>/SKILL.md` - one folder per skill. Add a folder here and it ships everywhere.
-- `skills.nix` - the skill list: local `skills/` plus Theo's `full-send`, `full-stop`, `file-pr` and `babysit-pr` from the `tstack` flake input. `sol-loop` is a local rewrite that reviews without GPT Sol. They update when `flake.lock` does.
-- `default.nix` - home-manager module that symlinks everything into place.
+## Skills
 
-## What gets installed where
-
-| Source | Targets |
+| Skill | What it does |
 | --- | --- |
-| `skills/<name>/` | `~/.config/opencode/skills/<name>`, `~/.claude/skills/<name>`, `~/.agents/skills/<name>`, `~/.codex/skills/<name>` |
+| `audit` | reads my old chats, finds mistakes agents keep making and proposes rules |
+| `fleet` | knows my machines and how to rebuild them |
+| `grill-me` | asks me hard questions about a plan, one at a time |
+| `html-upload` | puts an HTML page on my server and gives me a link |
+| `media-creation` | makes and posts reels for Bespotted using a phone plugged into the server |
+| `model-pick` | which model for which job |
+| `show-your-work` | agent has to prove that it works |
+| `sol-loop` | a different model reviews the change until it's ok |
+| `unslop` | cleans up AI-looking code and text |
+
+`full-send`, `full-stop`, `file-pr` and `babysit-pr` are Theo's, from the `tstack` flake input. `sol-loop` is also his idea, but I don't have GPT Sol so I rewrote it.
+
+## Where it goes
+
+| From | To |
+| --- | --- |
+| `skills/<name>/` | `~/.config/opencode/skills`, `~/.claude/skills`, `~/.agents/skills`, `~/.codex/skills` |
 | `AGENTS.md` | `~/.config/opencode/AGENTS.md`, `~/.claude/CLAUDE.md`, `~/.agents/AGENTS.md`, `~/.gemini/GEMINI.md` |
 
-Everything is a symlink into the Nix store: edit here, run `./rebuild.sh`, done.
-`~/.codex/AGENTS.md` is left alone on purpose: it has local content.
+`~/.codex/AGENTS.md` isn't linked because it has its own local content. lenovo has no home-manager, so `system/agents/default.nix` does the same there with a oneshot service.
 
-## Hosts without home-manager
+## New skill
 
-lenovo has no home-manager. `system/agents/default.nix` links the same files
-into `/home/grajpap` with a oneshot service. Both modules read this directory,
-so a new skill reaches every host.
-
-## Adding a skill
-
-```bash
-mkdir home/agents/skills/my-skill
-$EDITOR home/agents/skills/my-skill/SKILL.md
-./rebuild.sh
-```
-
-The `SKILL.md` needs YAML frontmatter with `name` and `description`. The
-description is the trigger: it is loaded into context for every conversation,
-so it should carry the keywords for when the skill should fire.
+Make `skills/<name>/SKILL.md` and run `./rebuild.sh`. It needs `name` and `description` at the top. Agents see only the description until they load the skill, so write there when to use it.

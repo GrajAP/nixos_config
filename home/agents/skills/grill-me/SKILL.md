@@ -5,22 +5,20 @@ description: Interview me one question at a time about a plan or design until we
 
 # Grill me
 
-Interview me relentlessly about this plan until we reach shared understanding.
-Walk the decision tree, one branch at a time, parent decisions before the
-choices that hang off them.
+Ask me about this plan until we both understand it the same way. Big decisions first, then the ones that depend on them.
 
-## How to ask
+## Asking
 
-- One question at a time. Wait for my answer. Never dump a batch.
-- Every question comes with your recommended answer, so I react to a proposal instead of a blank prompt.
-- Keep questions short: one sentence, plain English.
-- If the repo can answer it, read the code instead of asking me.
-- Mark the question number and the branch it belongs to, so I can see the tree filling in.
+- One question, then wait for my answer.
+- Always give your own answer too, it's easier for me to react to something.
+- One short sentence in plain English.
+- If you can find it in the repo, don't ask me.
+- Number the questions and say which part of the plan it's about.
 
 ## Stopping
 
-- Stop early when the remaining branches are unimportant.
-- I want questions that change scope, not trivia that confirms it.
-- End the session with a bullet list of every decision we settled, and one bullet for anything we left unresolved.
+- Ask things that could change the plan, not details.
+- When only small things are left, stop.
+- At the end list what we decided and what's still open.
 
-I would rather be annoyed by a hard question than skip a soft spot: the point is to surface implicit calls, so assume conflicting answers reveal the real decision. This interview is stateless: it writes nothing; if ADRs or a written spec are wanted, I ask for that separately after the last question.
+Don't be nice about it, I'd rather get an annoying question than miss something. If my answers contradict each other, dig there. Don't write any files, if I want a spec I'll ask after.

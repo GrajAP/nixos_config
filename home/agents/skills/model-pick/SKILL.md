@@ -5,11 +5,11 @@ description: Pick a model for a task and shape the prompt. Use when I ask which 
 
 # Model pick
 
-Pick by cost, intelligence and taste, not loyalty.
+Look at price, how smart it is and whether it has taste. I don't care about the brand.
 
 ## Check what is enabled
 
-In T3 Code, call `orchestrator_capabilities` first and use only models it lists as enabled. Model lists change weekly; the tiers below are a guide, the live list wins.
+In T3 Code, call `orchestrator_capabilities` first and use only models it lists as enabled. The list changes every week, so if it doesn't match the table below, trust the list.
 
 ## Tiers
 
@@ -36,13 +36,13 @@ My Claude Max plan ends around 2026-11-29. After that, expect no Claude on the C
 
 ## Prompt shape
 
-1. Context: what the worker needs so it does not re-derive my situation.
-2. Impact: who feels a failure and how.
-3. Quality bar: say it explicitly.
-4. Gaps: what I do not know; ask it to flag its own gaps.
-5. Done: a concrete end state ("module loads, checks pass, no new deps").
+1. What it needs to know, so it doesn't have to figure out my situation again.
+2. Who has a problem if it breaks.
+3. How good it has to be.
+4. What I don't know. Ask it to say what it doesn't know either.
+5. When it's done, for example "module loads, checks pass, no new deps".
 
-For investigations: "come back with a confident solution". For small tasks: allow stopping as soon as a fix is found.
+Investigations: "come back when you're sure what the fix is". Small tasks: it can stop as soon as it finds a fix.
 
 A free or flash worker also needs:
 
