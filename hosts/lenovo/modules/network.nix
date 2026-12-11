@@ -106,6 +106,9 @@
     serviceConfig = {
       Type = "oneshot";
       RemainAfterExit = true;
+      # A switch restarts tailscaled and this unit together, and `serve` fails
+      # with "unexpected state: NoState" until the daemon has reconnected.
+      ExecStartPre = "${lib.getExe' unstablePkgs.tailscale "tailscale"} wait";
       ExecStart = "${lib.getExe' unstablePkgs.tailscale "tailscale"} serve --bg --https=8444 http://127.0.0.1:80";
       ExecStop = "${lib.getExe' unstablePkgs.tailscale "tailscale"} serve --https=8444 off";
       TimeoutStartSec = 60;
