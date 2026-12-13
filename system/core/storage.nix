@@ -27,7 +27,23 @@ in {
   environment.systemPackages = with pkgs; [
     ntfs3g
     xfsprogs
+    czkawka
   ];
+
+  services.locate = {
+    enable = true;
+    prunePaths = [
+      "/tmp"
+      "/var/tmp"
+      "/var/cache"
+      "/var/lock"
+      "/var/run"
+      "/var/spool"
+      "/nix/store"
+      "/nix/var/log/nix"
+      "/mnt/Windows"
+    ];
+  };
 
   # LVM-VDO (dedup + LZ4 compression) backing the SSD2 XFS volume.
   services.lvm.boot.vdo.enable = true;
