@@ -17,7 +17,7 @@
     ./modules/dns.nix # systemd-resolved, public upstreams, Tailscale for ts.net only
     ./modules/wifi.nix # BCM43142 driver + PWr eduroam profile
     ./modules/docker.nix # container engine
-    ./modules/homenest.nix # the production app
+    ./modules/homenest.nix # HomeNest app, disabled below
     ./modules/bespotted.nix # Bespotted API, database, moderation guard, tunnel
     ./modules/nextcloud.nix # calendar, tasks, notes
     ./modules/backup.nix # restic + sqlite-safe snapshotting
@@ -36,8 +36,9 @@
     ../../apps/t3-gate/modules/nixos.nix
   ];
 
-  # The production app. Everything else on this box is infrastructure for it.
-  services.homenest.enable = true;
+  # Off since 2026-12-16, unused since 2026-10-22. The data stays in
+  # /opt/homenest/data and in the nightly restic backup (modules/backup.nix).
+  services.homenest.enable = false;
 
   # The repo the root rebuild reads must not be writable by the account agents run
   # as. @wheel alone would lock that account out of the nix daemon.

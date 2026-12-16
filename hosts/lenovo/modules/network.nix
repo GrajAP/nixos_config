@@ -38,7 +38,7 @@
     # ---------------------------------------------------------------------------
     # Caddy
     #
-    # All three hosts are plain HTTP by design: on the LAN there is no name to get
+    # Plain HTTP by design: on the LAN there is no name to get
     # a certificate for, and on the tailnet tailscale-serve above terminates TLS.
     # ---------------------------------------------------------------------------
     caddy = {
@@ -51,14 +51,7 @@
               root * /var/lib/html-plans
               file_server browse
             }
-            reverse_proxy localhost:3001
           '';
-        };
-        "http://lenovo.local" = {
-          extraConfig = "reverse_proxy localhost:3001";
-        };
-        "http://homenest.local" = {
-          extraConfig = "reverse_proxy localhost:3001";
         };
       };
     };

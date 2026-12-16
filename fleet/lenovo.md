@@ -1,6 +1,6 @@
 # lenovo: 24/7 headless server
 
-- What: HomeNest (Docker, Caddy :80), Nextcloud under `/nextcloud`, restic backups, HTML plan uploads at `/plans`
+- What: Bespotted production (Docker), Nextcloud under `/nextcloud`, restic backups, HTML plan uploads at `/plans`
 - Config: `hosts/lenovo/`, nixpkgs 25.11 stable + `unstablePkgs`, no home-manager
 - IP: `192.168.1.11` LAN (DHCP reservation on the Funbox, MAC 68:f7:28:47:1a:b7), `100.110.204.8` tailnet
 - SSH: `ssh lenovo-user-ts` (or `lenovo-user` on the LAN), user `grajpap`: T3 and dev, no sudo, rootless Docker.

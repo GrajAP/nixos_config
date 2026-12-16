@@ -201,7 +201,6 @@ in {
           "sshd"
           "docker"
           "caddy"
-          "homenest"
           "homenest-backup"
           "smartd"
         ]

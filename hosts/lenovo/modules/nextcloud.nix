@@ -35,9 +35,9 @@ in {
   # URL LAYOUT
   #
   # `tailscale serve` already owns https://lenovo.tail138448.ts.net/ for the
-  # whole hostname and forwards it to Caddy, which proxies `/` to HomeNest on
-  # :3001. Nextcloud therefore cannot have the root path without breaking
-  # HomeNest, so it lives under a /nextcloud prefix.
+  # whole hostname and forwards it to Caddy. `/` used to belong to HomeNest
+  # (disabled 2026-12-16), so Nextcloud lives under a /nextcloud prefix, and
+  # moving it now would change every client's URL.
   #
   # Caddy's `handle_path` strips the prefix before proxying, so the backend
   # serves Nextcloud from `/` while `overwritewebroot` makes Nextcloud emit
@@ -122,17 +122,17 @@ in {
     };
 
     # ---------------------------------------------------------------------------
-    # Caddy: publish Nextcloud under /nextcloud, leave HomeNest on /
+    # Caddy: publish Nextcloud under /nextcloud
     #
     # A site block keyed on the exact hostname outranks the `http://` catch-all
-    # that already exists in modules/network.nix, so HomeNest is untouched.
+    # that already exists in modules/network.nix.
     #
     # The well-known block has to come first and has to be answered here rather
     # than by Nextcloud. CalDAV clients probe /.well-known/caldav, but
     # Nextcloud builds that redirect out of overwritehost alone and drops the
     # /nextcloud webroot, so it sends the client to
-    # https://<host>/remote.php/dav/ -- which lands on the HomeNest catch-all
-    # and returns HTML instead of a DAV collection. DAVx5 fails discovery with
+    # https://<host>/remote.php/dav/ -- which is outside /nextcloud and is not
+    # a DAV collection. DAVx5 fails discovery with
     # "HTTP 404 Not Found" on exactly this. Redirecting here keeps the prefix.
     # ---------------------------------------------------------------------------
     caddy.virtualHosts."http://${nextcloudHost}".extraConfig = ''
@@ -150,10 +150,6 @@ in {
 
       handle_path /nextcloud* {
         reverse_proxy 127.0.0.1:${toString backendPort}
-      }
-
-      handle {
-        reverse_proxy localhost:3001
       }
     '';
   };

@@ -6,7 +6,7 @@ One NixOS flake for the whole fleet:
 | --- | --- | --- | --- |
 | PC | `grajpap` | unstable | desktop + `fleet.heavy` (games, Android Studio, backups) |
 | Dell laptop | `dell` | unstable | same desktop, minus heavy, battery first |
-| Lenovo laptop | `lenovo` | 25.11 stable | headless server: HomeNest, Nextcloud |
+| Lenovo laptop | `lenovo` | 25.11 stable | headless server: Bespotted, Nextcloud |
 
 Device notes live in `fleet/`, start at `fleet/INVENTORY.md`.
 
