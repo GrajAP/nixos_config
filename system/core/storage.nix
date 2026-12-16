@@ -1,5 +1,7 @@
 {
   config,
+  lib,
+  options,
   pkgs,
   ...
 }: let
@@ -32,17 +34,8 @@ in {
 
   services.locate = {
     enable = true;
-    prunePaths = [
-      "/tmp"
-      "/var/tmp"
-      "/var/cache"
-      "/var/lock"
-      "/var/run"
-      "/var/spool"
-      "/nix/store"
-      "/nix/var/log/nix"
-      "/mnt/Windows"
-    ];
+    pruneFS = lib.remove "autofs" options.services.locate.pruneFS.default;
+    prunePaths = options.services.locate.prunePaths.default ++ ["/mnt/Windows"];
   };
 
   # LVM-VDO (dedup + LZ4 compression) backing the SSD2 XFS volume.

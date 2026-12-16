@@ -1,7 +1,8 @@
 # Backups for the PC.
 #
 # This used to cover three things: the Nextcloud database and datadir, a second
-# copy of the same on the SSD, and /mnt/Storage. Only /mnt/Storage is left.
+# copy of the same on the SSD, and /mnt/Storage. Now it is /mnt/Storage plus the
+# home folders on SSD2.
 #
 # Nextcloud moved to lenovo (hosts/lenovo/modules/nextcloud.nix), which is
 # always on and now owns calendar, tasks and notes. There is nothing at
@@ -50,7 +51,7 @@ in {
   systemd = {
     # Second copy of lenovo's restic repository (Bespotted production and
     # HomeNest), with its password, so a dead lenovo can be restored. A user unit
-    # because the SSH key for lenovo-user-ts sits in gnome-keyring, unlocked at
+    # because the SSH key for lenovo-admin-ts sits in gnome-keyring, unlocked at
     # login. No --delete: a wiped repository on lenovo cannot propagate. restic
     # forget then drops old Bespotted snapshots here too, because the privacy
     # policy promises the same limit. --keep-within counts from the newest
@@ -81,8 +82,8 @@ in {
             mkdir -p ${lenovoMirror}
             rsync -a --exclude locks/ \
               --rsync-path="sudo rsync" \
-              -e "ssh -l fleetadmin -o BatchMode=yes -o ConnectTimeout=20" \
-              lenovo-user-ts:/var/lib/restic/ ${lenovoMirror}/
+              -e "ssh -o BatchMode=yes -o ConnectTimeout=20" \
+              lenovo-admin-ts:/var/lib/restic/ ${lenovoMirror}/
             exec restic -r ${lenovoMirror}/homenest \
               --password-file ${lenovoMirror}/password \
               forget --tag bespotted --keep-within 30d --prune
@@ -128,10 +129,12 @@ in {
         after = [
           "mnt-HDD.mount"
           "mnt-Storage.mount"
+          "mnt-SSD2.mount"
         ];
         requires = [
           "mnt-HDD.mount"
           "mnt-Storage.mount"
+          "mnt-SSD2.mount"
         ];
         serviceConfig.ExecStopPost = lib.mkAfter [
           "+${lib.getExe recordStorageBackupSuccess}"
@@ -145,13 +148,48 @@ in {
     inherit passwordFile;
     initialize = true;
     inhibitsSleep = true;
-    paths = ["/mnt/Storage"];
+    # The ~/documents, ~/pics etc. symlinks point at SSD2, which has no other
+    # copy. Windows games on Storage are reinstallable, so they stay out.
+    paths = [
+      "/mnt/Storage"
+      "/mnt/SSD2/documents"
+      "/mnt/SSD2/pics"
+      "/mnt/SSD2/vids"
+      "/mnt/SSD2/music"
+      "/mnt/SSD2/other"
+      "/mnt/SSD2/download"
+      "/mnt/SSD2/dev"
+    ];
+    exclude = [
+      "/mnt/Storage/Riot"
+      "/mnt/Storage/Epic Games"
+      "/mnt/Storage/SteamLibrary"
+      "/mnt/Storage/Overwatch"
+      "/mnt/Storage/Program Files"
+      "/mnt/Storage/$RECYCLE.BIN"
+      "/mnt/Storage/System Volume Information"
+      "node_modules"
+      "target"
+      ".gradle"
+      ".cxx"
+      ".venv"
+      "venv"
+      "__pycache__"
+      ".next"
+      ".expo"
+      ".direnv"
+      ".cache"
+      ".turbo"
+      "Pods"
+      "/mnt/SSD2/dev/**/build"
+      "/mnt/SSD2/dev/**/dist"
+    ];
     timerConfig = {
       OnCalendar = "*-*-* 04:15:00";
       Persistent = true;
       RandomizedDelaySec = "20min";
     };
-    pruneOpts = retention;
+    pruneOpts = retention ++ ["--group-by host"];
     checkOpts = ["--read-data-subset=1%"];
   };
 }

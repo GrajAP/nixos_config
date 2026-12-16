@@ -118,6 +118,21 @@
             '';
         });
       })
+      # 2026-12-13: ntfs-3g 2026.11.30 corrupts the tail of files (from the last
+      # 64 KiB boundary) on large writes to /mnt/HDD; 2026.9.28 writes the same
+      # data intact. It broke the restic repository there. Remove after a newer
+      # release passes a 3 GB cp + cmp test on /mnt/HDD.
+      (_: prev: {
+        ntfs3g = prev.ntfs3g.overrideAttrs (_: {
+          version = "2026.9.28";
+          src = prev.fetchFromGitHub {
+            owner = "tuxera";
+            repo = "ntfs-3g";
+            tag = "2026.9.28";
+            hash = "sha256-KdduTZ3NUDfkcJijTvMadhaKqSYTITAn8KtSTMFkQVg=";
+          };
+        });
+      })
     ];
   };
 

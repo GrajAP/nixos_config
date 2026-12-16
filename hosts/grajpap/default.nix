@@ -198,8 +198,11 @@ in {
   boot = {
     resumeDevice = "/dev/disk/by-uuid/03bff03d-086e-42ea-89a8-f921c2eabcd1";
     kernelPackages = lib.mkForce pkgs.linuxPackages_zen;
-    kernelModules = ["acpi_call"];
-    extraModulePackages = [config.boot.kernelPackages.acpi_call];
+    kernelModules = ["acpi_call" "v4l2loopback"];
+    extraModulePackages = with config.boot.kernelPackages; [acpi_call v4l2loopback];
+    extraModprobeConfig = ''
+      options v4l2loopback devices=1 video_nr=10 card_label="Pixel" exclusive_caps=1
+    '';
     kernelParams = [
       "processor.max_cstate=5"
       "amd_pstate=guided"
