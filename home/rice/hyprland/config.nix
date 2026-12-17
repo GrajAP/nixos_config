@@ -2,8 +2,13 @@
   lib,
   config,
   displayScale,
+  hostName,
   ...
-}: {
+}: let
+  # dell's HD 620 pays for blur and shadows in battery and frame time. The PC
+  # keeps the full look.
+  laptop = hostName == "dell";
+in {
   wayland.windowManager.hyprland = {
     enable = true;
     # Hyprland 0.56 requires hyprland.lua: `hyprctl reload` records
@@ -62,8 +67,9 @@
         };
         decoration = {
           rounding = 12;
+          shadow = lib.mkIf laptop {enabled = false;};
           blur = {
-            enabled = true;
+            enabled = !laptop;
             size = 3;
             passes = 3;
             ignore_opacity = false;
