@@ -170,6 +170,14 @@ in {
   '';
 
   networking.hostName = "grajpap";
+  # IPv6-capable servers first: with the dead RTC the clock starts in the past,
+  # and on 2026-12-17 Orange dropped IPv4, so the IPv4-only pool entries timed out.
+  networking.timeServers = [
+    "time.cloudflare.com"
+    "2.nixos.pool.ntp.org"
+    "0.nixos.pool.ntp.org"
+    "1.nixos.pool.ntp.org"
+  ];
   powerManagement.cpuFreqGovernor = "performance";
   services = {
     kanata.keyboards.internalKeyboard.devices = [
@@ -200,6 +208,10 @@ in {
     kernelPackages = lib.mkForce pkgs.linuxPackages_zen;
     kernelModules = ["acpi_call" "v4l2loopback"];
     extraModulePackages = with config.boot.kernelPackages; [acpi_call v4l2loopback];
+    # The CMOS battery holder is broken, so the RTC reads 2020-01-01 after power
+    # loss. rtc_cmos sets the clock from it when it loads, after timesyncd has
+    # already restored the last known time. Without it the clock only moves forward.
+    blacklistedKernelModules = ["rtc_cmos"];
     extraModprobeConfig = ''
       options v4l2loopback devices=1 video_nr=10 card_label="Pixel" exclusive_caps=1
     '';
