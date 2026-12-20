@@ -24,11 +24,18 @@
       api = {
         cpus = 3.0;
         mem_limit = "2g";
+        networks.egress6 = {};
       };
       moderation-pl = {
         cpus = 2.0;
         mem_limit = "2g";
       };
+    };
+    # An extra IPv6 egress network keeps Clerk, R2 and push reachable when the
+    # ISP drops IPv4 (Orange did on 2026-12-17). Docker NATs the ULA range out.
+    networks.egress6 = {
+      driver = "bridge";
+      enable_ipv6 = true;
     };
   });
 
@@ -341,7 +348,7 @@ in {
           onFailure = alertOnFailure "bespotted-tunnel";
           startLimitIntervalSec = 0;
           serviceConfig = {
-            ExecStart = "${lib.getExe pkgs.cloudflared} tunnel --config ${tunnelConfig} run";
+            ExecStart = "${lib.getExe pkgs.cloudflared} tunnel --edge-ip-version auto --config ${tunnelConfig} run";
             LoadCredential = "tunnel.json:${secretsDir}/cloudflared-tunnel.json";
             DynamicUser = true;
             Restart = "always";
