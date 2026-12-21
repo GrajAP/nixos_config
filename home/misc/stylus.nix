@@ -217,8 +217,16 @@
       wrapProgram "$out/bin/helium" ${heliumFlagArgs}
     '';
   };
+
+  ardia = pkgs.callPackage ../../apps/ardia/package.nix {
+    extraFlags = [
+      "--password-store=basic"
+      "--load-extension=${stylusExtension},${t3GateExtension}"
+    ];
+    ozonePlatform = "x11";
+  };
 in {
-  home.packages = [heliumWithStylus];
+  home.packages = [heliumWithStylus] ++ lib.optionals (hostName == "grajpap") [ardia];
 
   xdg.dataFile."stylus/catppuccin-mocha-blue.json".source = catppuccinMochaBlue;
   xdg.dataFile."stylus/custom-catppuccin-userstyles.json".source = customUserstyles;
