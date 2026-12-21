@@ -30,6 +30,8 @@ Rules and skills for the AI agents I use: Claude Code, Codex, OpenCode and Gemin
 | `skills/<name>/` | `~/.config/opencode/skills`, `~/.claude/skills`, `~/.agents/skills`, `~/.codex/skills` |
 | `AGENTS.md` | `~/.config/opencode/AGENTS.md`, `~/.claude/CLAUDE.md`, `~/.agents/AGENTS.md`, `~/.gemini/GEMINI.md` |
 
+Opus 5.6 is the exception: the `claude` wrapper in `apps/t3code/package.nix` hides `~/.claude/CLAUDE.md` from it. Project files still load.
+
 `~/.codex/AGENTS.md` isn't linked because it has its own local content. lenovo has no home-manager, so `system/agents/default.nix` does the same there with a oneshot service.
 
 ## New skill

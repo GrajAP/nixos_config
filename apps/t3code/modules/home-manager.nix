@@ -71,6 +71,9 @@ in {
       };
     };
 
+    # ~/.local/bin precedes the profile in the shell, so a package would lose.
+    programs.zsh.shellAliases.claude = lib.getExe t3code.providerClaude;
+
     systemd.user = {
       services.t3code-update = {
         Unit.Description = "Download the newest ${cfg.channel} T3 Code desktop build";

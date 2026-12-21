@@ -40,6 +40,46 @@
   t3codeClaude = pkgs.writeShellApplication {
     name = "claude";
     text = ''
+      # Opus 5.6 runs without the global ~/.claude/CLAUDE.md. Claude Code has no
+      # per-model switch for it and only honours the last --settings, so the
+      # exclude is merged into the one T3 already passes.
+      model=""
+      settings="{}"
+      original=("$@")
+      args=()
+      while (($# > 0)); do
+        case "$1" in
+          --)
+            args+=("$@")
+            break
+            ;;
+          --model=*) model="''${1#*=}" ;;
+          --model) model="''${2-}" ;;
+          --settings=*)
+            settings="''${1#*=}"
+            shift
+            continue
+            ;;
+          --settings)
+            settings="''${2-}"
+            shift "$(($# > 1 ? 2 : 1))"
+            continue
+            ;;
+        esac
+        args+=("$1")
+        shift
+      done
+      set -- "''${original[@]}"
+
+      if [[ "$model" == claude-opus-5-6* ]]; then
+        if [[ "$settings" != "{"* ]]; then
+          settings="$(<"$settings")"
+        fi
+        settings="$(${lib.getExe pkgs.jq} --compact-output --arg file "$HOME/.claude/CLAUDE.md" \
+          '.claudeMdExcludes += [$file]' <<<"$settings")"
+        set -- --settings "$settings" "''${args[@]}"
+      fi
+
       native_claude="$HOME/.local/bin/claude"
       if [[ -x "$native_claude" ]]; then
         exec "$native_claude" "$@"
@@ -135,9 +175,12 @@
 
   # Present Codex and OpenCode as npm-managed providers to T3 Code while
   # keeping the mutable npm installation isolated from the declarative system
-  # profile.
+  # profile. T3 only offers `claude update` when the resolved path contains
+  # /claude/versions/, so the Claude wrapper is copied there, not linked.
   t3codeProviderTools = pkgs.runCommand "t3code-provider-tools" {} ''
-    mkdir -p "$out/bin" "$out/lib/node_modules/.bin"
+    mkdir -p "$out/bin" "$out/lib/node_modules/.bin" "$out/claude/versions"
+    cp ${lib.getExe t3codeClaude} "$out/claude/versions/claude"
+    ln -s "$out/claude/versions/claude" "$out/bin/claude"
     ln -s ${lib.getExe t3codeNpm} "$out/bin/npm"
     ln -s ${lib.getExe t3codeSudo} "$out/bin/sudo"
     ln -s ${lib.getExe t3codeEditor} "$out/bin/code"
