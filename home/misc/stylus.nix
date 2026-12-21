@@ -200,6 +200,12 @@
   # from the store. It talks to the local t3-gate on 127.0.0.1.
   t3GateExtension = pkgs.callPackage ../../apps/t3-gate/extension.nix {};
 
+  # Chromium keeps VA-API off on Linux unless asked. On the laptop the CPU
+  # is the bottleneck, so decode video on the iGPU (driver in hosts/dell).
+  vaapiFlags = lib.optionals (hostName == "dell") [
+    "--enable-features=AcceleratedVideoDecodeLinuxGL,AcceleratedVideoDecodeLinuxZeroCopyGL"
+  ];
+
   heliumFlagArgs = lib.concatMapStringsSep " " (flag: ''--add-flags "${flag}"'') (
     [
       "--disable-gtk-ime"
@@ -207,11 +213,7 @@
       "--load-extension=${stylusExtension},${t3GateExtension}"
     ]
     ++ lib.optionals (hostName == "grajpap") ["--ozone-platform=x11"]
-    # Chromium keeps VA-API off on Linux unless asked. On the laptop the CPU
-    # is the bottleneck, so decode video on the iGPU (driver in hosts/dell).
-    ++ lib.optionals (hostName == "dell") [
-      "--enable-features=AcceleratedVideoDecodeLinuxGL,AcceleratedVideoDecodeLinuxZeroCopyGL"
-    ]
+    ++ vaapiFlags
   );
 
   heliumWithStylus = pkgs.symlinkJoin {
@@ -224,14 +226,19 @@
   };
 
   ardia = pkgs.callPackage ../../apps/ardia/package.nix {
-    extraFlags = [
-      "--password-store=basic"
-      "--load-extension=${stylusExtension},${t3GateExtension}"
-    ];
-    ozonePlatform = "x11";
+    extraFlags =
+      [
+        "--password-store=basic"
+        "--load-extension=${stylusExtension},${t3GateExtension}"
+      ]
+      ++ vaapiFlags;
+    ozonePlatform =
+      if hostName == "grajpap"
+      then "x11"
+      else null;
   };
 in {
-  home.packages = [heliumWithStylus] ++ lib.optionals (hostName == "grajpap") [ardia];
+  home.packages = [heliumWithStylus ardia];
 
   xdg.dataFile."stylus/catppuccin-mocha-blue.json".source = catppuccinMochaBlue;
   xdg.dataFile."stylus/custom-catppuccin-userstyles.json".source = customUserstyles;

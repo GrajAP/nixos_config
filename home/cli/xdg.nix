@@ -1,5 +1,5 @@
 {pkgs, ...}: let
-  browser = ["helium.desktop"];
+  browser = ["ardia.desktop"];
   mail = ["proton-mail.desktop"];
   protonMailHandler = pkgs.writeShellApplication {
     name = "proton-mail-handler";
@@ -15,7 +15,7 @@
       esac
 
       encoded_uri="$(jq -nr --arg uri "$uri" '$uri | @uri')"
-      exec helium \
+      exec ardia \
         "https://mail.proton.me/inbox/#mailto=$encoded_uri"
     '';
   };
@@ -42,6 +42,7 @@
 
     "x-scheme-handler/mailto" = mail;
     "x-scheme-handler/protonpass" = ["proton-pass.desktop"];
+    "x-scheme-handler/wispr-flow" = ["ai.wispr.Flow.desktop"];
 
     "inode/directory" = ["nemo.desktop"];
     "application/x-bittorrent" = ["org.qbittorrent.qBittorrent.desktop"];
@@ -85,9 +86,9 @@ in {
         [Desktop Entry]
         Name=Proton Mail
         GenericName=Email Client
-        Comment=Compose email with Proton Mail in Helium
+        Comment=Compose email with Proton Mail in Ardia
         Exec=${protonMailHandler}/bin/proton-mail-handler %u
-        Icon=helium
+        Icon=ardia
         Terminal=false
         Type=Application
         Categories=Network;Email;

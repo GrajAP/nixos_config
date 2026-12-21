@@ -133,7 +133,7 @@ in {
 
   environment.variables = {
     EDITOR = "code";
-    BROWSER = "helium";
+    BROWSER = "ardia";
   };
   environment.systemPackages = with pkgs; [
     git

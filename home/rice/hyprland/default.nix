@@ -251,7 +251,7 @@
       exec cliphist store
     '';
   };
-  heliumAutostart = pkgs.writeShellScript "helium-autostart" ''
+  ardiaAutostart = pkgs.writeShellScript "ardia-autostart" ''
     # Wait up to 15s for network connectivity so password managers (Proton Pass) resume cleanly
     for _ in $(seq 1 15); do
       if ${pkgs.iputils}/bin/ping -c 1 -W 1 1.1.1.1 >/dev/null 2>&1; then
@@ -259,7 +259,7 @@
       fi
       sleep 1
     done
-    exec "${config.home.profileDirectory}/bin/helium" "$@"
+    exec "${config.home.profileDirectory}/bin/ardia" "$@"
   '';
   graphicalAutostartService = command: {
     Unit = {
@@ -573,7 +573,7 @@ in {
       autostart-signal = lib.mkIf autostart (graphicalAutostartService (lib.getExe pkgs.signal-desktop));
       autostart-ferdium = lib.mkIf autostart (graphicalAutostartService (lib.getExe' pkgs.ferdium "ferdium"));
       autostart-t3code = lib.mkIf autostart (graphicalAutostartService "${config.home.profileDirectory}/bin/t3code-desktop");
-      autostart-helium = lib.mkIf autostart (graphicalAutostartService heliumAutostart);
+      autostart-ardia = lib.mkIf autostart (graphicalAutostartService ardiaAutostart);
       # NetworkManager tray applet: the only GUI for picking a wifi network,
       # which matters on dell where the link drops and needs reconnecting by
       # hand. Renders through StatusNotifier, so Quickshell's tray picks it up.
@@ -584,7 +584,7 @@ in {
       autostart-signal = lib.mkIf autostart (graphicalAutostartTimer "autostart-signal" 4);
       autostart-ferdium = lib.mkIf autostart (graphicalAutostartTimer "autostart-ferdium" 6);
       autostart-t3code = lib.mkIf autostart (graphicalAutostartTimer "autostart-t3code" 8);
-      autostart-helium = lib.mkIf autostart (graphicalAutostartTimer "autostart-helium" 10);
+      autostart-ardia = lib.mkIf autostart (graphicalAutostartTimer "autostart-ardia" 10);
       autostart-nm-applet = lib.mkIf autostart (graphicalAutostartTimer "autostart-nm-applet" 3);
     };
     # Some tray applications still wait for this compatibility target.

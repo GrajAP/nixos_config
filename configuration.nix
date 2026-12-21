@@ -45,7 +45,7 @@
       description = ''
         Whether the session autostarts any application.
 
-        The applications (signal, ferdium, helium, kdeconnect, t3code, the
+        The applications (signal, ferdium, ardia, kdeconnect, t3code, the
         NetworkManager applet) are delayed systemd user units wanted by
         graphical-session.target. dell turns them all off and boots to a bare
         session, where each app is started by hand.

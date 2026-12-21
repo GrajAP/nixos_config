@@ -32,7 +32,7 @@
       # The script stops a stale-but-running server and starts a fresh one.
       (binding "bind" "Launchers" "${mod}, RETURN" ''exec, foot${lib.optionalString config.programs.foot.server.enable "client"} -e herdr-launch'' "Open terminal")
       (binding "bind" "Launchers" "${mod}, SPACE" "global, quickshell:launcher" "Toggle application launcher")
-      (binding "bind" "Launchers" "${mod}, F" "exec, helium" "Open Helium browser")
+      (binding "bind" "Launchers" "${mod}, F" "exec, ardia" "Open Ardia browser")
       (binding "bind" "Launchers" "${mod}, D" "exec, ferdium" "Open Ferdium")
       (binding "bind" "Launchers" "${mod}, E" "exec, nemo" "Open file manager")
       (binding "bind" "Launchers" "${mod}, S" "exec, signal-desktop" "Open Signal")

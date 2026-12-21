@@ -340,6 +340,12 @@ in {
         }
         {
           match = {
+            class = "ardia";
+          };
+          workspace = "2";
+        }
+        {
+          match = {
             class = "obs";
           };
           workspace = "special:obs";

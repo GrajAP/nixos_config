@@ -19,7 +19,7 @@ Weak hardware (i5-7200U 2c/4t, 7.6 GB RAM, battery at ~45% of design), no money 
 Done:
 
 - Whisper dictation (`home/features/voice.nix`) and ollama are `fleet.heavy` only. Dictation from dell goes through T3 Code on another host.
-- VA-API (`intel-media-driver`) plus Helium's VA-API flags, so video decodes on the GPU, not the CPU.
+- VA-API (`intel-media-driver`) plus VA-API flags for Ardia and Helium, so video decodes on the GPU, not the CPU.
 - Hyprland blur and shadows off on dell only (`home/rice/hyprland/config.nix`); grajpap keeps them.
 - TLP stays as is: `balance_power` with turbo on battery is the right speed/battery trade-off here.
 - SSH dell → grajpap: key `~/.ssh/id_ed25519_dell_to_grajpap` (outside Nix, like the lenovo key), `Host grajpap` in `~/.ssh/config` (port 2222), public key in `system/desktop/default.nix`. Works once the PC has rebuilt with it.
