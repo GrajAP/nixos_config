@@ -169,15 +169,26 @@ in {
     ${pkgs.systemd}/bin/systemctl try-restart teamviewerd.service
   '';
 
-  networking.hostName = "grajpap";
-  # IPv6-capable servers first: with the dead RTC the clock starts in the past,
-  # and on 2026-12-17 Orange dropped IPv4, so the IPv4-only pool entries timed out.
-  networking.timeServers = [
-    "time.cloudflare.com"
-    "2.nixos.pool.ntp.org"
-    "0.nixos.pool.ntp.org"
-    "1.nixos.pool.ntp.org"
-  ];
+  networking = {
+    hostName = "grajpap";
+    # Orange dropped IPv4 on 2026-12-17, and GitHub has no IPv6, so the CI runners
+    # went offline. These public DNS64 servers answer IPv4-only names with an address
+    # of their NAT64 gateway. No other server may stay in the list: tailscaled asks
+    # them all and could take an answer without IPv6. Remove this when IPv4 is back.
+    nameservers = lib.mkForce [
+      "2a00:1098:2b::1"
+      "2a00:1098:2c::1"
+      "2a01:4f8:c2c:123f::1"
+    ];
+    # IPv6-capable servers first: with the dead RTC the clock starts in the past,
+    # and on 2026-12-17 Orange dropped IPv4, so the IPv4-only pool entries timed out.
+    timeServers = [
+      "time.cloudflare.com"
+      "2.nixos.pool.ntp.org"
+      "0.nixos.pool.ntp.org"
+      "1.nixos.pool.ntp.org"
+    ];
+  };
   powerManagement.cpuFreqGovernor = "performance";
   services = {
     kanata.keyboards.internalKeyboard.devices = [
