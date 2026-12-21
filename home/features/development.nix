@@ -1,44 +1,48 @@
 {
   pkgs,
   config,
+  lib,
+  heavy,
   ...
 }: {
   home = {
-    packages = with pkgs; [
-      electron
-      postman
-      libreoffice-stable
-      nextcloud-client
-      rnote
-      pnpm
-      antigravity-ide
-      opencode
-      ollama
-      uv
-      google-cloud-sdk
-      (pkgs.writeShellApplication {
-        name = "install-js-clis";
-        runtimeInputs = [pkgs.bun];
-        text = ''
-          # bun 1.3 dropped working support for `--prefix` on a global install:
-          # it tries to resolve the prefix directory as a package and dies with
-          # "Could not find package.json for file:../../../.bun-global". BUN_INSTALL
-          # is the supported way to relocate the global prefix, and it keeps the
-          # ~/.bun-global/bin path that home.sessionVariables already puts on
-          # PATH.
-          export BUN_INSTALL="$HOME/.bun-global"
-          mkdir -p "$BUN_INSTALL"
+    packages = with pkgs;
+      [
+        electron
+        postman
+        libreoffice-stable
+        nextcloud-client
+        rnote
+        pnpm
+        antigravity-ide
+        opencode
+        uv
+        google-cloud-sdk
+        (pkgs.writeShellApplication {
+          name = "install-js-clis";
+          runtimeInputs = [pkgs.bun];
+          text = ''
+            # bun 1.3 dropped working support for `--prefix` on a global install:
+            # it tries to resolve the prefix directory as a package and dies with
+            # "Could not find package.json for file:../../../.bun-global". BUN_INSTALL
+            # is the supported way to relocate the global prefix, and it keeps the
+            # ~/.bun-global/bin path that home.sessionVariables already puts on
+            # PATH.
+            export BUN_INSTALL="$HOME/.bun-global"
+            mkdir -p "$BUN_INSTALL"
 
-          bun install -g \
-            @angular/cli \
-            @expo/cli \
-            vite \
-            @react-native-community/cli \
-            concurrently \
-            @google/gemini-cli
-        '';
-      })
-    ];
+            bun install -g \
+              @angular/cli \
+              @expo/cli \
+              vite \
+              @react-native-community/cli \
+              concurrently \
+              @google/gemini-cli
+          '';
+        })
+      ]
+      # Local LLM server: no GPU and a weak CPU on the laptop, PC only.
+      ++ lib.optionals heavy [ollama];
 
     sessionPath = [
       "${config.home.homeDirectory}/.bun-global/bin"
@@ -47,7 +51,7 @@
     ];
   };
 
-  systemd.user.services.ollama = {
+  systemd.user.services.ollama = lib.mkIf heavy {
     Unit.Description = "Local LLM server (Ollama)";
     Service = {
       ExecStart = "${pkgs.ollama}/bin/ollama serve";

@@ -17,6 +17,7 @@ in {
   services.openssh.ports = [22 2222];
   users.users.grajpap.openssh.authorizedKeys.keys = [
     "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIBnc4+4bYtx2q/y/f2k6BAh3aXyMV4m8c/V1wtprDa1p lenovo-fleet-to-dell"
+    "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIHrT0m82n0SGHinWP458M2Y347EdaCDQ6jmJUYHKINGH dell-to-grajpap"
   ];
 
   networking.firewall.interfaces.${tailnetInterface} = {

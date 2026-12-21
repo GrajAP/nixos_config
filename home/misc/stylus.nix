@@ -207,6 +207,11 @@
       "--load-extension=${stylusExtension},${t3GateExtension}"
     ]
     ++ lib.optionals (hostName == "grajpap") ["--ozone-platform=x11"]
+    # Chromium keeps VA-API off on Linux unless asked. On the laptop the CPU
+    # is the bottleneck, so decode video on the iGPU (driver in hosts/dell).
+    ++ lib.optionals (hostName == "dell") [
+      "--enable-features=AcceleratedVideoDecodeLinuxGL,AcceleratedVideoDecodeLinuxZeroCopyGL"
+    ]
   );
 
   heliumWithStylus = pkgs.symlinkJoin {

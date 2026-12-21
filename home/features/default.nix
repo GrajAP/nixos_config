@@ -12,14 +12,14 @@
       # Media tooling
       ./bass.nix
 
-      # Voice workflows
-      ./voice.nix
-
       # Screen time tracking
       ./activitywatch.nix
     ]
     ++ lib.optionals heavy [
       # Gaming workflows: fleet.heavy.enable, set per host
       ./gaming.nix
+
+      # Voice workflows: resident Whisper large-v3-turbo, too heavy for the laptop CPU
+      ./voice.nix
     ];
 }

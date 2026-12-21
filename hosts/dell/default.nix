@@ -1,4 +1,8 @@
-{lib, ...}: {
+{
+  lib,
+  pkgs,
+  ...
+}: {
   imports = [
     ./hardware-configuration.nix
     # Android SDK for React Native on a USB device. Studio and the emulator
@@ -86,6 +90,13 @@
     bluetooth.enable = true;
     # No enable32Bit: the PC needs it for Steam/Wine, and here it would be
     # 32-bit library surface for nothing.
-    graphics.enable = true;
+    graphics = {
+      enable = true;
+      # VA-API for the Kaby Lake HD 620. Without it vainfo fails and video
+      # decodes on the 2-core CPU, which costs battery.
+      extraPackages = [pkgs.intel-media-driver];
+    };
   };
+
+  environment.sessionVariables.LIBVA_DRIVER_NAME = "iHD";
 }
