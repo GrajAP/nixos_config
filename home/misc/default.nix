@@ -4,6 +4,7 @@
     ./vscode.nix
     ./obsidian.nix
     ./stylus.nix
+    ./ardia.nix
     ./ferdium.nix
   ];
 
