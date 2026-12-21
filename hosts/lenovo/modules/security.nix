@@ -10,12 +10,15 @@
         description = "grajpap";
         shell = pkgs.zsh;
 
-        # No wheel and no docker: T3, its agents and dev work run as this account,
-        # next to production. Administration goes through fleetadmin below.
+        # wheel: the owner chose on 2026-12-21 that agents on lenovo administer
+        # it themselves. This drops the old split from fleetadmin: anything that
+        # runs as grajpap (T3, agents, npm installs) can become root next to
+        # production. No docker group; production Docker goes through sudo.
         # homenest- write access to /opt/homenest/data alongside the app's own user,
         #           so APK builds and manual sqlite work still function
         # adbusers- USB access to the tethered POCO (system/mobile/adb.nix)
         extraGroups = [
+          "wheel"
           "networkmanager"
           "homenest"
           "adbusers"
