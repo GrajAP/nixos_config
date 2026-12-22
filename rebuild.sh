@@ -48,6 +48,36 @@ leak_scan() {
   return 1
 }
 
+# dell follows Ardia nightly: take the pin upstream publishes. Never fatal, a
+# failed download keeps the current pin. ARDIA_HOLD=1 skips it (bad nightly).
+update_ardia_nightly() {
+  local pin="$repo/apps/ardia/nightly.json"
+  local url="https://raw.githubusercontent.com/ardia-browser/ardia/main/nix/nightly.json"
+  local new old_version new_version
+
+  if [[ "${ARDIA_HOLD:-0}" == 1 ]]; then
+    printf 'Ardia nightly: update skipped (ARDIA_HOLD=1)\n'
+    return 0
+  fi
+
+  # The filter rejects anything that is not a version and an SRI hash.
+  if ! new="$(curl -fsSL --connect-timeout 5 --max-time 15 "$url" | jq -e '
+    select((.version | test("^[0-9]+(\\.[0-9]+)+(-nightly\\.[0-9]+)?$"))
+      and (.hash | test("^sha256-[A-Za-z0-9+/]{43}=$")))
+    | {version, hash}')"; then
+    printf '⚠ could not fetch the Ardia nightly pin; keeping the current one\n' >&2
+    return 0
+  fi
+
+  if [[ "$new" == "$(jq '{version, hash}' "$pin")" ]]; then
+    return 0
+  fi
+  old_version="$(jq -r .version "$pin")"
+  new_version="$(jq -r .version <<<"$new")"
+  printf '%s\n' "$new" >"$pin"
+  printf 'Ardia nightly: %s -> %s\n' "$old_version" "$new_version"
+}
+
 mode="switch"
 case "${1:-}" in
   "")
@@ -138,6 +168,11 @@ if ((has_origin && tree_clean)); then
   if ! GIT_TERMINAL_PROMPT=0 git pull --ff-only; then
     printf '⚠ could not fast-forward from origin (no credentials, or the branch has diverged); continuing with the local tree\n' >&2
   fi
+fi
+
+# After the pull, which needs a clean tree.
+if [[ "$(hostname)" == dell ]]; then
+  update_ardia_nightly
 fi
 
 git add -A

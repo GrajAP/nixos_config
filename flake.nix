@@ -24,10 +24,6 @@
       url = "github:t3dotgg/tstack";
       flake = false;
     };
-    helium-browser = {
-      url = "github:ominit/helium-browser-flake";
-      inputs.nixpkgs.follows = "nixpkgs";
-    };
   };
 
   outputs = {

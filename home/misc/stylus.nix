@@ -1,5 +1,4 @@
 {
-  inputs,
   pkgs,
   lib,
   hostName,
@@ -191,11 +190,6 @@
       substituteInPlace "$out/js/offscreen.js" --replace-fail 'request("/sw.js"' "request(\"/sw-$seedId.js\""
     '';
 
-  # NOTE: Helium Browser uses Helium-Browser-DRM-Fixer (https://github.com/Du-vy/Helium-Browser-DRM-Fixer)
-  # for Widevine DRM support (Netflix, Spotify, etc.).
-  # Widevine CDM binaries are installed to ~/.config/net.imput.helium/WidevineCdm/<version>.
-  helium = inputs.helium-browser.packages."${pkgs.stdenv.hostPlatform.system}".helium;
-
   # The T3 Gate blocker is loaded the same way Stylus is: unpacked, at startup,
   # from the store. It talks to the local t3-gate on 127.0.0.1.
   t3GateExtension = pkgs.callPackage ../../apps/t3-gate/extension.nix {};
@@ -205,25 +199,6 @@
   vaapiFlags = lib.optionals (hostName == "dell") [
     "--enable-features=AcceleratedVideoDecodeLinuxGL,AcceleratedVideoDecodeLinuxZeroCopyGL"
   ];
-
-  heliumFlagArgs = lib.concatMapStringsSep " " (flag: ''--add-flags "${flag}"'') (
-    [
-      "--disable-gtk-ime"
-      "--password-store=basic"
-      "--load-extension=${stylusExtension},${t3GateExtension}"
-    ]
-    ++ lib.optionals (hostName == "grajpap") ["--ozone-platform=x11"]
-    ++ vaapiFlags
-  );
-
-  heliumWithStylus = pkgs.symlinkJoin {
-    name = "helium-with-stylus-catppuccin";
-    paths = [helium];
-    nativeBuildInputs = [pkgs.makeWrapper];
-    postBuild = ''
-      wrapProgram "$out/bin/helium" ${heliumFlagArgs}
-    '';
-  };
 
   ardia = pkgs.callPackage ../../apps/ardia/package.nix {
     # dell follows the nightly channel, the other hosts stay on stable.
@@ -244,7 +219,7 @@
       else null;
   };
 in {
-  home.packages = lib.optionals (hostName != "dell") [heliumWithStylus] ++ [ardia];
+  home.packages = [ardia];
 
   xdg.dataFile."stylus/catppuccin-mocha-blue.json".source = catppuccinMochaBlue;
   xdg.dataFile."stylus/custom-catppuccin-userstyles.json".source = customUserstyles;

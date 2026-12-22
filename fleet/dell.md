@@ -20,14 +20,14 @@ Done:
 
 - Whisper dictation (`home/features/voice.nix`) and ollama are `fleet.heavy` only. Dictation from dell goes through T3 Code on another host.
 - VA-API (`intel-media-driver`) plus VA-API flags for Ardia, so video decodes on the GPU, not the CPU.
-- Ardia (nightly) is the only browser. Helium is not installed here.
+- Ardia (nightly) is the only browser.
 - Hyprland blur and shadows off on dell only (`home/rice/hyprland/config.nix`); grajpap keeps them.
 - Smooth first, battery second. CPU on battery: `balance_performance` capped at 80% (no turbo). On the charger: `performance` with turbo.
 - Hyprland and Quickshell get 10x the CPU weight of apps and 512 MB protected from swap (`session.slice`), so a busy browser does not drop their frames.
 - TLP on battery: PCIe runtime PM on (`RUNTIME_PM_ON_BAT = "auto"`). On the charger wifi power saving is off, for lower latency to grajpap and lenovo.
 - On battery the screen turns off after 5 minutes idle (`IdleMonitor` in `home/rice/quickshell/shell.qml`), unless a video is playing.
 - Store GC, store optimise and fstrim run only on the charger. T3 Code looks for updates every 12 h, not every 30 min.
-- Ardia follows the nightly channel here only: bump version and hash in `apps/ardia/nightly.json`.
+- Ardia follows the nightly channel here only: plain `./rebuild.sh` on dell pulls the newest upstream pin into `apps/ardia/nightly.json`. `ARDIA_HOLD=1 ./rebuild.sh` keeps the current pin, for a broken nightly.
 - T3 Code starts with the session, nothing else does (`fleet.autostart = false`).
 - Agents run on grajpap and lenovo: both are linked as T3 Code environments. Pick one of them for a new thread, not dell.
 - `./rebuild.sh` builds on grajpap when it answers over SSH (`grajpap-builder` in `hosts/dell/default.nix`), otherwise here. It needs no trust change on the PC: the PC builds the whole system and root on dell copies it back.

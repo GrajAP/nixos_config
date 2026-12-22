@@ -919,7 +919,7 @@ ShellRoot {
     if (root.isCs2Client(client)) return "";
     if (value.includes("firefox")) return "󰈹";
     if (value.includes("chromium") || value.includes("chrome") || value.includes("brave")) return "";
-    if (value.includes("helium") || value.includes("ardia")) return "";
+    if (value.includes("ardia")) return "";
     if (value.includes("spotify")) return "";
     if (value.includes("discord") || value.includes("vesktop")) return "󰙯";
     if (value.includes("signal")) return "󰭹";
@@ -939,7 +939,6 @@ ShellRoot {
     if (value.includes("chromium")) return "chromium";
     if (value.includes("chrome")) return "google-chrome";
     if (value.includes("brave")) return "brave-browser";
-    if (value.includes("helium")) return "helium";
     if (value.includes("ardia")) return "ardia";
     if (value.includes("spotify")) return "spotify";
     if (value.includes("vesktop") || value.includes("discord")) return "discord";
@@ -966,14 +965,14 @@ ShellRoot {
   }
   function appIconSizeForClient(client, normalSize) {
     const value = String((client && (client.className || client.title)) || "").toLowerCase();
-    if (value.includes("helium") || value.includes("ardia")) return Math.max(16, normalSize - 3);
+    if (value.includes("ardia")) return Math.max(16, normalSize - 3);
     return normalSize;
   }
   function appColorForClient(client) {
     const value = String((client && (client.className || client.title)) || "").toLowerCase();
     if (root.isCs2Client(client)) return "#f59e0b";
     if (value.includes("firefox")) return "#f97316";
-    if (value.includes("chromium") || value.includes("chrome") || value.includes("brave") || value.includes("helium") || value.includes("ardia")) return "#60a5fa";
+    if (value.includes("chromium") || value.includes("chrome") || value.includes("brave") || value.includes("ardia")) return "#60a5fa";
     if (value.includes("spotify")) return "#22c55e";
     if (value.includes("discord") || value.includes("vesktop")) return "#8b5cf6";
     if (value.includes("signal")) return "#38bdf8";

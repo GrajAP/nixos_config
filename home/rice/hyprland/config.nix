@@ -334,12 +334,6 @@ in {
         }
         {
           match = {
-            class = "helium";
-          };
-          workspace = "2";
-        }
-        {
-          match = {
             class = "ardia";
           };
           workspace = "2";
