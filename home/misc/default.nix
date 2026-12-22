@@ -1,12 +1,17 @@
-{lib, ...}: {
-  imports = [
-    ./media.nix
-    ./vscode.nix
-    ./obsidian.nix
-    ./stylus.nix
-    ./ardia.nix
-    ./ferdium.nix
-  ];
+{
+  lib,
+  heavy,
+  ...
+}: {
+  imports =
+    [
+      ./media.nix
+      ./obsidian.nix
+      ./stylus.nix
+      ./ardia.nix
+      ./ferdium.nix
+    ]
+    ++ lib.optionals heavy [./vscode.nix];
 
   # Codex itself is provided by the T3 Code module (apps/t3code), which installs
   # the npm-first provider wrapper so `codex` tracks whatever T3 Code's "update

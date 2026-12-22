@@ -2,6 +2,7 @@
   pkgs,
   lib,
   config,
+  heavy,
   ...
 }:
 with lib;
@@ -33,7 +34,10 @@ with pkgs; {
   agpl = "curl https://www.gnu.org/licenses/agpl-3.0.txt -o LICENSE";
   webcam = "ffplay /dev/video0";
   rebuild = "/etc/nixos/rebuild.sh";
-  edit = "code /etc/nixos && exit";
+  edit =
+    if heavy
+    then "code /etc/nixos && exit"
+    else "nvim /etc/nixos";
   sd30 = "sudo shutdown -P +30";
   sd60 = "sudo shutdown -P +60";
   g = "git";

@@ -244,7 +244,7 @@
       else null;
   };
 in {
-  home.packages = [heliumWithStylus ardia];
+  home.packages = lib.optionals (hostName != "dell") [heliumWithStylus] ++ [ardia];
 
   xdg.dataFile."stylus/catppuccin-mocha-blue.json".source = catppuccinMochaBlue;
   xdg.dataFile."stylus/custom-catppuccin-userstyles.json".source = customUserstyles;

@@ -16,7 +16,7 @@
 }: let
   cfg = config.t3code;
   t3code = pkgs.callPackage ../package.nix {
-    inherit (cfg) channel;
+    inherit (cfg) channel vscode;
   };
 in {
   options.t3code = {
@@ -26,6 +26,12 @@ in {
       type = lib.types.enum ["nightly" "preview" "stable"];
       default = "nightly";
       description = "Release channel to track for the desktop AppImage.";
+    };
+
+    vscode = lib.mkOption {
+      type = lib.types.bool;
+      default = true;
+      description = "Whether T3 Code can open files in VS Code.";
     };
 
     # Published into ~/.t3/userdata/themes, where `t3 theme` looks for it.

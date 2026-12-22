@@ -6,6 +6,8 @@
   # passes `cli.nix` instead, to avoid a 3.2 GB Electron closure for a CLI.
   cli ? null,
   channel ? "nightly",
+  # Whether "open in editor" gets VS Code, a 1 GB closure.
+  vscode ? true,
 }: let
   cloudflared = pkgs.callPackage ./cloudflared.nix {};
 
@@ -183,7 +185,7 @@
     ln -s "$out/claude/versions/claude" "$out/bin/claude"
     ln -s ${lib.getExe t3codeNpm} "$out/bin/npm"
     ln -s ${lib.getExe t3codeSudo} "$out/bin/sudo"
-    ln -s ${lib.getExe t3codeEditor} "$out/bin/code"
+    ${lib.optionalString vscode ''ln -s ${lib.getExe t3codeEditor} "$out/bin/code"''}
     ln -s ${lib.getExe t3codeCodex} "$out/lib/node_modules/.bin/codex"
     ln -s ${lib.getExe t3codeOpencode} "$out/lib/node_modules/.bin/opencode"
   '';

@@ -12,7 +12,7 @@
   ];
 
   options.fleet = {
-    heavy.enable = lib.mkEnableOption "PC-only heavy extras (gaming, Android Studio, hosting)";
+    heavy.enable = lib.mkEnableOption "PC-only heavy extras (gaming, Android Studio, hosting, desktop editors and office)";
 
     breaks = lib.mkOption {
       type = lib.types.bool;
@@ -47,8 +47,7 @@
 
         The applications (signal, ferdium, ardia, kdeconnect, t3code, the
         NetworkManager applet) are delayed systemd user units wanted by
-        graphical-session.target. dell turns them all off and boots to a bare
-        session, where each app is started by hand.
+        graphical-session.target. dell turns this off and starts only t3code.
       '';
     };
 

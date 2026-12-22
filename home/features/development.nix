@@ -9,15 +9,11 @@
     packages = with pkgs;
       [
         electron
-        postman
-        libreoffice-stable
         nextcloud-client
         rnote
         pnpm
-        antigravity-ide
         opencode
         uv
-        google-cloud-sdk
         (pkgs.writeShellApplication {
           name = "install-js-clis";
           runtimeInputs = [pkgs.bun];
@@ -41,8 +37,14 @@
           '';
         })
       ]
-      # Local LLM server: no GPU and a weak CPU on the laptop, PC only.
-      ++ lib.optionals heavy [ollama];
+      ++ lib.optionals heavy [
+        postman
+        libreoffice-stable
+        antigravity-ide
+        google-cloud-sdk
+        # Local LLM server: no GPU and a weak CPU on the laptop.
+        ollama
+      ];
 
     sessionPath = [
       "${config.home.homeDirectory}/.bun-global/bin"

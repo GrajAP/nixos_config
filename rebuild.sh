@@ -143,7 +143,16 @@ fi
 git add -A
 # path:, so the working tree is built, not HEAD.
 nix flake check "path:$repo" --log-format internal-json -v 2>&1 | nom --json
-sudo nixos-rebuild switch --flake "path:$repo#$(hostname)"
+build_on=()
+if [[ "$(hostname)" == dell ]]; then
+  if ssh grajpap-builder true 2>/dev/null; then
+    printf 'Building on grajpap\n'
+    build_on=(--build-host grajpap-builder)
+  else
+    printf 'grajpap is offline, building here\n'
+  fi
+fi
+sudo nixos-rebuild switch --flake "path:$repo#$(hostname)" "${build_on[@]}"
 
 profile_system="$(readlink -f /nix/var/nix/profiles/system)"
 live_system="$(readlink -f /run/current-system)"

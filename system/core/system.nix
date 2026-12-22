@@ -132,20 +132,26 @@ in {
   };
 
   environment.variables = {
-    EDITOR = "code";
+    EDITOR =
+      if config.fleet.heavy.enable
+      then "code"
+      else "nvim";
     BROWSER = "ardia";
   };
-  environment.systemPackages = with pkgs; [
-    git
-    uutils-coreutils-noprefix
-    appimage-run
-    starship
-    wineWow64Packages.stable
-    winetricks
-    innoextract
-    # Steam invokes pactl for audio device discovery; pipewire does not ship it.
-    pulseaudio
-  ];
+  environment.systemPackages = with pkgs;
+    [
+      git
+      uutils-coreutils-noprefix
+      appimage-run
+      starship
+      innoextract
+      # Steam invokes pactl for audio device discovery; pipewire does not ship it.
+      pulseaudio
+    ]
+    ++ lib.optionals config.fleet.heavy.enable [
+      wineWow64Packages.stable
+      winetricks
+    ];
 
   time = {
     timeZone = "Europe/Warsaw";

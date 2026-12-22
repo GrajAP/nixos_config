@@ -10,8 +10,8 @@
     buildToolsVersions = ["34.0.0"];
     platformVersions = ["34"];
     abiVersions = ["x86_64"];
-    includeEmulator = true;
-    includeSystemImages = true;
+    includeEmulator = config.fleet.heavy.enable;
+    includeSystemImages = config.fleet.heavy.enable;
     systemImageTypes = ["google_apis_playstore"];
     useGoogleAPIs = true;
   };

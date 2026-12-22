@@ -4,6 +4,7 @@
   lib,
   inputs,
   autostart,
+  hostName,
   ...
 }: let
   autoShutdown = pkgs.writeShellApplication {
@@ -286,6 +287,8 @@
     };
     Install.WantedBy = ["graphical-session.target"];
   };
+  # dell is a T3 Code terminal: the one app it starts even without autostart.
+  t3codeAutostart = autostart || hostName == "dell";
 in {
   imports = [./config.nix ./binds.nix];
   home.packages = with pkgs;
@@ -579,7 +582,7 @@ in {
       autostart-kdeconnect = lib.mkIf autostart (graphicalAutostartService "${lib.getExe' pkgs.kdePackages.kdeconnect-kde "kdeconnect-indicator"}");
       autostart-signal = lib.mkIf autostart (graphicalAutostartService (lib.getExe pkgs.signal-desktop));
       autostart-ferdium = lib.mkIf autostart (graphicalAutostartService (lib.getExe' pkgs.ferdium "ferdium"));
-      autostart-t3code = lib.mkIf autostart (graphicalAutostartService "${config.home.profileDirectory}/bin/t3code-desktop");
+      autostart-t3code = lib.mkIf t3codeAutostart (graphicalAutostartService "${config.home.profileDirectory}/bin/t3code-desktop");
       autostart-ardia = lib.mkIf autostart (graphicalAutostartService ardiaAutostart);
       # NetworkManager tray applet: the only GUI for picking a wifi network,
       # which matters on dell where the link drops and needs reconnecting by
@@ -590,7 +593,7 @@ in {
       autostart-kdeconnect = lib.mkIf autostart (graphicalAutostartTimer "autostart-kdeconnect" 2);
       autostart-signal = lib.mkIf autostart (graphicalAutostartTimer "autostart-signal" 4);
       autostart-ferdium = lib.mkIf autostart (graphicalAutostartTimer "autostart-ferdium" 6);
-      autostart-t3code = lib.mkIf autostart (graphicalAutostartTimer "autostart-t3code" 8);
+      autostart-t3code = lib.mkIf t3codeAutostart (graphicalAutostartTimer "autostart-t3code" 8);
       autostart-ardia = lib.mkIf autostart (graphicalAutostartTimer "autostart-ardia" 10);
       autostart-nm-applet = lib.mkIf autostart (graphicalAutostartTimer "autostart-nm-applet" 3);
     };

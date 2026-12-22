@@ -36,6 +36,29 @@
   # back on at every connect.
   networking.networkmanager.wifi.powersave = lib.mkForce null;
 
+  # Where the lid close below hibernates to. zram cannot hold an image.
+  boot.resumeDevice = "/dev/disk/by-uuid/496e2c39-9840-4168-a29f-d684ed5951e1";
+
+  # rebuild.sh builds on the PC when it is reachable. The switch runs as root,
+  # which does not read ~/.ssh/config.
+  programs.ssh = {
+    extraConfig = ''
+      Host grajpap-builder
+        HostName grajpap.tail138448.ts.net
+        Port 2222
+        User grajpap
+        IdentityFile /home/grajpap/.ssh/id_ed25519_dell_to_grajpap
+        IdentitiesOnly yes
+        BatchMode yes
+        ConnectTimeout 4
+        ServerAliveInterval 15
+    '';
+    knownHosts.grajpap-builder = {
+      hostNames = ["[grajpap.tail138448.ts.net]:2222"];
+      publicKey = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIIaNvZzqhGnHMXL6tWvqaA+rR4/MQZHG9VsmcxlcSf5J";
+    };
+  };
+
   # Swap compresses about 4:1 here, and at 50% zram fills up and the rest goes
   # to the SATA disk. Takes effect after a reboot.
   zramSwap.memoryPercent = lib.mkForce 100;
@@ -51,6 +74,8 @@
   # charger and yield to everything else: a running cleanup caused 130 ms
   # freezes. A skipped run comes back at the next timer.
   systemd = {
+    sleep.settings.Sleep.HibernateDelaySec = "2h";
+
     services = lib.genAttrs ["nix-gc" "nix-optimise" "fstrim"] (_: {
       unitConfig.ConditionACPower = true;
       serviceConfig = {
@@ -128,8 +153,12 @@
     # "cannot create directory /var/empty/.config".
     psd.enable = lib.mkForce false;
 
-    # HandleLidSwitch = "suspend" comes from the shared desktop config.
-    logind.settings.Login.LidSwitchDocked = "ignore";
+    # On battery a closed lid suspends, then hibernates after HibernateDelaySec.
+    # On the charger the shared config only locks.
+    logind.settings.Login = {
+      HandleLidSwitch = lib.mkForce "suspend-then-hibernate";
+      HandleLidSwitchDocked = "ignore";
+    };
 
     upower.enable = true;
 

@@ -3,6 +3,7 @@
   config,
   lib,
   hostName,
+  heavy,
   ...
 }: let
   catppuccinGtk = pkgs.catppuccin-gtk.override {
@@ -48,6 +49,7 @@ in {
   t3code = {
     enable = true;
     channel = "nightly";
+    vscode = heavy;
     # Every nightly is a ~250 MB download, so the laptop looks less often.
     updateInterval = lib.mkIf (hostName == "dell") "12h";
   };

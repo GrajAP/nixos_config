@@ -2,6 +2,7 @@
   config,
   lib,
   pkgs,
+  heavy,
   ...
 }: {
   home.sessionVariables = {
@@ -34,7 +35,7 @@
       media = "/run/media/$USER";
     };
 
-    shellAliases = import ./aliases.nix {inherit pkgs lib config;};
+    shellAliases = import ./aliases.nix {inherit pkgs lib config heavy;};
     initContent = ''
       if command -v t3code-notify >/dev/null 2>&1; then
         alias t3code=t3code-notify
