@@ -226,6 +226,12 @@
   };
 
   ardia = pkgs.callPackage ../../apps/ardia/package.nix {
+    # dell follows the nightly channel, the other hosts stay on stable.
+    release = lib.importJSON (
+      if hostName == "dell"
+      then ../../apps/ardia/nightly.json
+      else ../../apps/ardia/release.json
+    );
     extraFlags =
       [
         "--password-store=basic"
