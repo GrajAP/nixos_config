@@ -367,6 +367,16 @@ ShellRoot {
     }
   }
 
+  // Only a laptop on battery: the desktop has no pack, so this never arms there.
+  IdleMonitor {
+    enabled: root.batteryHasPack && !root.acOnline
+    timeout: 300
+    onIsIdleChanged: Quickshell.execDetached([
+      "hyprctl", "dispatch",
+      "hl.dsp.dpms({ action = \"" + (isIdle ? "off" : "on") + "\" })"
+    ])
+  }
+
   Process {
     id: batteryPowerModeQuery
     command: ["tlp-stat", "-s"]

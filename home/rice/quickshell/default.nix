@@ -4,6 +4,7 @@
   pkgs,
   breaks,
   calendarHeader,
+  hostName,
   ...
 }: let
   calendarPython = pkgs.python3.withPackages (pythonPackages: [
@@ -501,6 +502,8 @@ in {
       Restart = "on-failure";
       RestartSec = 2;
       Environment = ["QS_NO_RELOAD_POPUP=1"];
+      # dell gives this slice more CPU and protects its memory (hosts/dell).
+      Slice = lib.mkIf (hostName == "dell") "session.slice";
     };
     Install.WantedBy = ["graphical-session.target"];
   };

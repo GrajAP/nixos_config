@@ -48,6 +48,8 @@ in {
   t3code = {
     enable = true;
     channel = "nightly";
+    # Every nightly is a ~250 MB download, so the laptop looks less often.
+    updateInterval = lib.mkIf (hostName == "dell") "12h";
   };
 
   # Local gate the T3 Gate browser extension polls. Each desktop checks the two

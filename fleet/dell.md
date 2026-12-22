@@ -21,10 +21,18 @@ Done:
 - Whisper dictation (`home/features/voice.nix`) and ollama are `fleet.heavy` only. Dictation from dell goes through T3 Code on another host.
 - VA-API (`intel-media-driver`) plus VA-API flags for Ardia and Helium, so video decodes on the GPU, not the CPU.
 - Hyprland blur and shadows off on dell only (`home/rice/hyprland/config.nix`); grajpap keeps them.
-- TLP stays as is: `balance_power` with turbo on battery is the right speed/battery trade-off here.
+- Smooth first, battery second. CPU on battery: `balance_performance` capped at 80% (no turbo). On the charger: `performance` with turbo.
+- Hyprland and Quickshell get 10x the CPU weight of apps and 512 MB protected from swap (`session.slice`), so a busy browser does not drop their frames.
+- TLP on battery: PCIe runtime PM on (`RUNTIME_PM_ON_BAT = "auto"`). On the charger wifi power saving is off, for lower latency to grajpap and lenovo.
+- On battery the screen turns off after 5 minutes idle (`IdleMonitor` in `home/rice/quickshell/shell.qml`), unless a video is playing.
+- Store GC, store optimise and fstrim run only on the charger. T3 Code looks for updates every 12 h, not every 30 min.
+- Ardia follows the nightly channel here only: bump version and hash in `apps/ardia/nightly.json`.
+- Wispr Flow starts by hand only: its autostart unit is masked with `fleet.autostart = false`.
+- zram swap is 100% of RAM: it compresses about 4:1, and at 50% it overflowed to the SATA disk.
 - SSH dell → grajpap: key `~/.ssh/id_ed25519_dell_to_grajpap` (outside Nix, like the lenovo key), `Host grajpap` in `~/.ssh/config` (port 2222), public key in `system/desktop/default.nix`. Works once the PC has rebuilt with it.
 
 Todo:
 - Once grajpap is on 24/7 as a server: make it the remote builder for dell (`nix.distributedBuilds` + `nix.buildMachines`), so dell rebuilds only download.
 - Link grajpap and lenovo as T3 Code environments on dell.
+- The 50/80% charge thresholds do nothing: the BIOS has an admin password and refuses them. Clear the password, or set the limit in the BIOS.
 

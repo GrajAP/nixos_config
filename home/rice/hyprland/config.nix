@@ -24,7 +24,7 @@ in {
             function()
               hl.exec_cmd("dbus-update-activation-environment --systemd WAYLAND_DISPLAY XDG_CURRENT_DESKTOP")
               hl.exec_cmd("systemctl --user import-environment WAYLAND_DISPLAY XDG_CURRENT_DESKTOP")
-              hl.exec_cmd("brightnessctl set 100%")
+              ${lib.optionalString (!laptop) ''hl.exec_cmd("brightnessctl set 100%")''}
               ${lib.optionalString config.programs.foot.server.enable ''hl.exec_cmd("foot --server")''}
             end
           '')

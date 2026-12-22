@@ -456,7 +456,14 @@ in {
       enable = false;
     };
   };
-  xdg.configFile."uwsm/env".source = "${config.home.sessionVariablesPackage}/etc/profile.d/hm-session-vars.sh";
+  xdg.configFile = {
+    "uwsm/env".source = "${config.home.sessionVariablesPackage}/etc/profile.d/hm-session-vars.sh";
+    # Wispr Flow writes its own autostart entry (~600 MB of RAM). Masking the unit
+    # systemd generates from it holds even when the app writes the file again.
+    "systemd/user/app-ai.wispr.Flow@autostart.service" = lib.mkIf (!autostart) {
+      source = config.lib.file.mkOutOfStoreSymlink "/dev/null";
+    };
+  };
   services = {
     wlsunset = {
       enable = true;

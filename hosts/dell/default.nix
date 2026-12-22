@@ -32,6 +32,45 @@
     cpuFreqGovernor = "powersave";
   };
 
+  # TLP picks wifi power saving by power source. NetworkManager would turn it
+  # back on at every connect.
+  networking.networkmanager.wifi.powersave = lib.mkForce null;
+
+  # Swap compresses about 4:1 here, and at 50% zram fills up and the rest goes
+  # to the SATA disk. Takes effect after a reboot.
+  zramSwap.memoryPercent = lib.mkForce 100;
+
+  # The shared limits allow 4 jobs with 6 cores each: too much for 4 threads and
+  # 8 GB of RAM.
+  nix.settings = {
+    max-jobs = lib.mkForce 2;
+    cores = lib.mkForce 2;
+  };
+
+  # Store cleanup and trim keep the disk busy for minutes, so they wait for the
+  # charger and yield to everything else: a running cleanup caused 130 ms
+  # freezes. A skipped run comes back at the next timer.
+  systemd = {
+    services = lib.genAttrs ["nix-gc" "nix-optimise" "fstrim"] (_: {
+      unitConfig.ConditionACPower = true;
+      serviceConfig = {
+        IOSchedulingClass = "idle";
+        CPUSchedulingPolicy = "idle";
+        Nice = 19;
+      };
+    });
+
+    # Hyprland and Quickshell live in session.slice, the apps in app.slice. With
+    # all 4 threads busy the desktop dropped 2.4% of frames at equal weights and
+    # none at 1000. MemoryLow keeps the desktop out of swap; it has to be set on
+    # user.slice too, or there is nothing to hand down.
+    slices.user.sliceConfig.MemoryLow = "512M";
+    user.slices.session.sliceConfig = {
+      CPUWeight = 1000;
+      MemoryLow = "512M";
+    };
+  };
+
   services = {
     # One power daemon, like lenovo. power-profiles-daemon would fight TLP over
     # the same knobs and, being AC/battery-blind about ASPM, undo the settings
@@ -40,8 +79,13 @@
       enable = true;
       settings = {
         CPU_SCALING_GOVERNOR_ON_AC = "powersave";
-        CPU_SCALING_MINFREQ_ON_AC = 800000;
-        CPU_ENERGY_PERF_POLICY_ON_AC = "balance_performance";
+        # Smooth first, battery second. On battery balance_performance finishes
+        # short bursts about 30% sooner than balance_power, and the 80% cap (no
+        # turbo) keeps it from costing twice the power, as it does with turbo.
+        CPU_ENERGY_PERF_POLICY_ON_AC = "performance";
+        CPU_ENERGY_PERF_POLICY_ON_BAT = "balance_performance";
+        CPU_MAX_PERF_ON_AC = 100;
+        CPU_MAX_PERF_ON_BAT = 80;
         PLATFORM_PROFILE_ON_AC = "balanced";
 
         # The single biggest battery win on a PCIe laptop: let the link drop to
@@ -49,11 +93,12 @@
         # are exactly the knobs the PC pins off for its dual-boot NVMe quirk.
         PCIE_ASPM_ON_AC = "powersupersave";
         PCIE_ASPM_ON_BAT = "powersupersave";
+        # These two read opposite ways: RUNTIME_PM "auto" lets idle PCIe devices
+        # sleep and "on" keeps them awake, while WIFI_PWR "on" saves power and
+        # "off" is the fast one.
         RUNTIME_PM_ON_AC = "on";
-        RUNTIME_PM_ON_BAT = "on";
-        SATA_LINKPWR_ON_AC = "med_power";
-        SATA_LINKPWR_ON_BAT = "med_power";
-        WIFI_PWR_ON_AC = "on";
+        RUNTIME_PM_ON_BAT = "auto";
+        WIFI_PWR_ON_AC = "off";
         WIFI_PWR_ON_BAT = "on";
         USB_AUTOSUSPEND = 1;
 
@@ -63,12 +108,21 @@
         # 50, not 40: TLP rejects a start threshold below 50 and then skips the
         # whole battery, which leaves both thresholds unset without an error the
         # user would notice.
+        # The BIOS refuses both while it has an admin password ("Battery skipped"
+        # in the tlp journal), so today they do nothing.
         START_CHARGE_THRESH_BAT0 = 50;
         STOP_CHARGE_THRESH_BAT0 = 80;
       };
     };
     power-profiles-daemon.enable = false;
     thermald.enable = true;
+
+    # The shared 32-64 s polling is for the PC's broken RTC. Here it would wake
+    # the wifi card every minute, so go back to the systemd defaults.
+    timesyncd.settings.Time = {
+      PollIntervalMinSec = lib.mkForce 32;
+      PollIntervalMaxSec = lib.mkForce 2048;
+    };
 
     # Its resync failed every 10 minutes here with
     # "cannot create directory /var/empty/.config".
