@@ -134,15 +134,26 @@
 
   # lenovo and its mirror on the PC share a house, so a fire or a burglary takes
   # both. restic already encrypts this repository, and its files never change
-  # once written, so --immutable can only add to the copy.
+  # once written, so --immutable can only add to the copy. A sync would carry a
+  # wiped repository offsite. Old Bespotted snapshots are instead forgotten on
+  # each side by restic, because the privacy policy promises 30 days. The local
+  # forget runs first, or the copy would bring expired data back.
+  # --group-by "" matters: by default each set of paths keeps its own newest
+  # snapshot, so snapshots from an older layout would never expire.
+  bespottedForget = "forget --tag bespotted --group-by '' --keep-within 30d --prune --retry-lock 15m --no-cache";
   offsiteCopy = pkgs.writeShellScript "bespotted-offsite-copy" ''
     set -eu
     set -a
     . ${offsiteEnvFile}
     set +a
-    exec ${lib.getExe pkgs.rclone} copy ${lib.escapeShellArg config.backup.resticRepository} \
+    ${lib.getExe pkgs.restic} -r ${lib.escapeShellArg config.backup.resticRepository} ${bespottedForget}
+    ${lib.getExe pkgs.rclone} copy ${lib.escapeShellArg config.backup.resticRepository} \
       "offsite:$OFFSITE_BUCKET/restic" \
       --config /dev/null --s3-no-check-bucket --immutable --exclude "locks/**" --transfers 4
+    export AWS_ACCESS_KEY_ID="$RCLONE_CONFIG_OFFSITE_ACCESS_KEY_ID"
+    export AWS_SECRET_ACCESS_KEY="$RCLONE_CONFIG_OFFSITE_SECRET_ACCESS_KEY"
+    exec ${lib.getExe pkgs.restic} \
+      -r "s3:$RCLONE_CONFIG_OFFSITE_ENDPOINT/$OFFSITE_BUCKET/restic" ${bespottedForget}
   '';
 
   # Sent on every location: add_header in a location replaces inherited ones.
@@ -406,6 +417,7 @@ in {
           wants = ["network-online.target"];
           unitConfig.ConditionPathExists = offsiteEnvFile;
           onFailure = alertOnFailure "bespotted-offsite";
+          environment.RESTIC_PASSWORD_FILE = "/var/lib/restic/password";
           inherit (retryLater) startLimitBurst startLimitIntervalSec;
           serviceConfig =
             {

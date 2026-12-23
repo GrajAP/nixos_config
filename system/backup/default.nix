@@ -86,7 +86,7 @@ in {
               lenovo-admin-ts:/var/lib/restic/ ${lenovoMirror}/
             exec restic -r ${lenovoMirror}/homenest \
               --password-file ${lenovoMirror}/password \
-              forget --tag bespotted --keep-within 30d --prune
+              forget --tag bespotted --group-by "" --keep-within 30d --prune
           '';
         };
       };
