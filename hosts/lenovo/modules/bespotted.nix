@@ -146,14 +146,18 @@
     set -a
     . ${offsiteEnvFile}
     set +a
+    # Drops only locks whose process is gone. One left on 2026-12-16 stopped every
+    # prune for a week.
+    ${lib.getExe pkgs.restic} -r ${lib.escapeShellArg config.backup.resticRepository} unlock --no-cache
     ${lib.getExe pkgs.restic} -r ${lib.escapeShellArg config.backup.resticRepository} ${bespottedForget}
     ${lib.getExe pkgs.rclone} copy ${lib.escapeShellArg config.backup.resticRepository} \
       "offsite:$OFFSITE_BUCKET/restic" \
       --config /dev/null --s3-no-check-bucket --immutable --exclude "locks/**" --transfers 4
     export AWS_ACCESS_KEY_ID="$RCLONE_CONFIG_OFFSITE_ACCESS_KEY_ID"
     export AWS_SECRET_ACCESS_KEY="$RCLONE_CONFIG_OFFSITE_SECRET_ACCESS_KEY"
-    exec ${lib.getExe pkgs.restic} \
-      -r "s3:$RCLONE_CONFIG_OFFSITE_ENDPOINT/$OFFSITE_BUCKET/restic" ${bespottedForget}
+    offsite="s3:$RCLONE_CONFIG_OFFSITE_ENDPOINT/$OFFSITE_BUCKET/restic"
+    ${lib.getExe pkgs.restic} -r "$offsite" unlock --no-cache
+    exec ${lib.getExe pkgs.restic} -r "$offsite" ${bespottedForget}
   '';
 
   # Sent on every location: add_header in a location replaces inherited ones.

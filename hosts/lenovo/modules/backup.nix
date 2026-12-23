@@ -237,6 +237,8 @@ in {
             User = "root";
             ExecStart = pkgs.writeShellScript "homenest-backup-prune" ''
               set -eu
+              # Drops only locks whose process is gone.
+              ${lib.getExe restic} -r ${repo} unlock
               ${lib.getExe restic} -r ${repo} \
                 forget --tag homenest --tag nextcloud --tag "" \
                 --keep-daily 7 --keep-weekly 4 --keep-monthly 6
