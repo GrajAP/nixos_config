@@ -116,7 +116,7 @@ PanelWindow {
         // bar there; Escape closes the panel instead of the x button.
         visible: shell.widgetPage !== "calendar"
         Text {
-          text: ({audio: "Audio", media: "Spotify", weather: "Weather", clipboard: "Clipboard", calendar: "Calendar", battery: "Battery", tools: "Tools", shutdown: shell.shutdownTimerMode === "break" ? "Break timer" : (shell.shutdownTimerMode === "alarm" ? "Alarm" : "Shutdown"), screenshot: "Screenshot", codex: "Codex usage", tray: "Tray"})[shell.widgetPage]
+          text: ({audio: "Audio", media: "Spotify", weather: "Weather", clipboard: "Clipboard", calendar: "Calendar", battery: "Battery", nightlight: "Night light", tools: "Tools", shutdown: shell.shutdownTimerMode === "break" ? "Break timer" : (shell.shutdownTimerMode === "alarm" ? "Alarm" : "Shutdown"), screenshot: "Screenshot", codex: "Codex usage", tray: "Tray"})[shell.widgetPage]
           color: Theme.text; font.family: Theme.fontSans; font.bold: true; font.pixelSize: 18; Layout.fillWidth: true
         }
         Rectangle {
@@ -151,6 +151,14 @@ PanelWindow {
         Layout.fillWidth: true
         Layout.fillHeight: true
         sourceComponent: Component { BatteryWidget { shell: widgetWindow.shell } }
+      }
+
+      Loader {
+        active: shell.widgetWindowShown && shell.widgetPage === "nightlight"
+        visible: active
+        Layout.fillWidth: true
+        Layout.fillHeight: true
+        sourceComponent: Component { NightLightWidget { shell: widgetWindow.shell } }
       }
 
       Loader {

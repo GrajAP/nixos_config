@@ -166,6 +166,8 @@ ShellRoot {
   property string shutdownTimerMode: "shutdown"
   readonly property bool breaksEnabled: @breaksEnabled@
   readonly property bool lean: @lean@
+  readonly property int nightLightDefault: @nightLightDefault@
+  property int nightLightTemperature: nightLightDefault
   property string shutdownCustomTarget: ""
   property string shutdownPendingTarget: ""
   property int shutdownRemaining: 0
@@ -519,6 +521,23 @@ ShellRoot {
     id: kanataToggleAction
     command: ["@katanaSwitchTool@"]
     onExited: if (!kanataStatusQuery.running) kanataStatusQuery.running = true
+  }
+  // Written by the night-light tool. Missing until the slider is used.
+  FileView {
+    id: nightLightFile
+    path: (Quickshell.env("XDG_STATE_HOME") || Quickshell.env("HOME") + "/.local/state") + "/night-light/temperature"
+    printErrors: false
+    onLoaded: {
+      const value = Number(text().trim());
+      if (value >= 2500 && value <= 6500)
+        root.nightLightTemperature = value;
+    }
+  }
+  // Every change restarts wlsunset, so wait until the slider rests.
+  Timer {
+    id: nightLightApply
+    interval: 250
+    onTriggered: Quickshell.execDetached(["@nightLightTool@", "set", String(root.nightLightTemperature)])
   }
   FileView {
     id: dndStateFile
@@ -1197,7 +1216,7 @@ ShellRoot {
     return 1;
   }
   function isSmallWidget(page) {
-    return page === "audio" || page === "media" || page === "weather" || page === "codex" || page === "shutdown" || page === "tray" || page === "battery";
+    return page === "audio" || page === "media" || page === "weather" || page === "codex" || page === "shutdown" || page === "tray" || page === "battery" || page === "nightlight";
   }
   function widgetPreferredWidth() {
     if (widgetPage === "screenshot") return 940;
@@ -1463,6 +1482,15 @@ ShellRoot {
   function runShutdownTimer(args) {
     if (shutdownTimerAction.running) shutdownTimerAction.running = false;
     shutdownTimerAction.exec(["@shutdownTimerTool@"].concat(args));
+  }
+  function setNightLight(value) {
+    root.nightLightTemperature = Math.round(value);
+    nightLightApply.restart();
+  }
+  function resetNightLight() {
+    nightLightApply.stop();
+    root.nightLightTemperature = root.nightLightDefault;
+    Quickshell.execDetached(["@nightLightTool@", "reset"]);
   }
   function togglePowerMenu() {
     root.closeWidget();

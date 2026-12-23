@@ -113,6 +113,15 @@
       ]
       (builtins.readFile ./scripts/shutdown-timer.sh);
   };
+  nightLightTool = pkgs.writeShellApplication {
+    name = "night-light";
+    runtimeInputs = with pkgs; [
+      coreutils
+      systemd
+      wlsunset
+    ];
+    text = builtins.readFile ./scripts/night-light.sh;
+  };
   spotifyPickerScript = pkgs.writeText "quickshell-spotify-picker.mjs" (
     builtins.readFile ./scripts/spotify-picker.mjs
   );
@@ -231,6 +240,8 @@
     screenshotTool = "${screenshotTool}/bin/quickshell-screenshot";
     voiceTool = "${voiceTool}/bin/quickshell-voice";
     shutdownTimerTool = "${shutdownTimerTool}/bin/quickshell-shutdown-timer";
+    nightLightTool = lib.getExe nightLightTool;
+    nightLightDefault = toString config.services.wlsunset.temperature.night;
     breaksEnabled =
       if breaks
       then "true"
@@ -317,6 +328,7 @@
     KeybindHelpWindow 1.0 KeybindHelpWindow.qml
     LauncherWindow 1.0 LauncherWindow.qml
     MediaWidget 1.0 MediaWidget.qml
+    NightLightWidget 1.0 NightLightWidget.qml
     NotificationCenter 1.0 NotificationCenter.qml
     PowerMenuWindow 1.0 PowerMenuWindow.qml
     ShutdownWidget 1.0 ShutdownWidget.qml
@@ -386,6 +398,10 @@
     {
       name = "BarWorkspaceList.qml";
       path = ./BarWorkspaceList.qml;
+    }
+    {
+      name = "NightLightWidget.qml";
+      path = ./NightLightWidget.qml;
     }
     {
       name = "BatteryWidget.qml";
@@ -488,6 +504,7 @@ in {
     "quickshell/KeybindHelpWindow.qml".source = ./KeybindHelpWindow.qml;
     "quickshell/LauncherWindow.qml".source = launcherWindowConfig;
     "quickshell/MediaWidget.qml".source = mediaWidgetConfig;
+    "quickshell/NightLightWidget.qml".source = ./NightLightWidget.qml;
     "quickshell/NotificationCenter.qml".source = ./NotificationCenter.qml;
     "quickshell/PowerMenuWindow.qml".source = ./PowerMenuWindow.qml;
     "quickshell/ShutdownWidget.qml".source = ./ShutdownWidget.qml;
@@ -497,6 +514,16 @@ in {
     "quickshell/WorkspaceState.qml".source = workspaceStateConfig;
     "quickshell/assets".source = quickshellAssets;
     "quickshell/qmldir".source = qmldirConfig;
+  };
+
+  # The bar slider changes the night value without a rebuild. Quick changes
+  # restart the service often, so it has no start limit.
+  systemd.user.services.wlsunset = {
+    Unit.StartLimitIntervalSec = 0;
+    Service.ExecStart = let
+      cfg = config.services.wlsunset;
+    in
+      lib.mkForce "${lib.getExe nightLightTool} run ${toString cfg.temperature.day} ${toString cfg.temperature.night} -l ${cfg.latitude} -L ${cfg.longitude}";
   };
 
   systemd.user.services.quickshell = {

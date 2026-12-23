@@ -358,6 +358,37 @@ PanelWindow {
       Layout.preferredHeight: 34
       implicitWidth: 34
       implicitHeight: 34
+      id: nightLightButton
+      Rectangle {
+        anchors.fill: parent
+        radius: 8
+        color: shell.barWidgetBackground("nightlight")
+        border.color: shell.barWidgetBorder("nightlight")
+        border.width: 1
+      }
+      Text {
+        anchors.centerIn: parent
+        text: "\udb81\udd94"
+        color: shell.barWidgetText("nightlight", Theme.text)
+        font.family: Theme.fontIcon
+        font.pixelSize: 17
+      }
+      MouseArea {
+        anchors.fill: parent
+        hoverEnabled: true
+        cursorShape: Qt.PointingHandCursor
+        onEntered: shell.showHoverWidget("nightlight")
+        onExited: shell.leaveHoverWidgetButton("nightlight")
+        onClicked: shell.showHoverWidget("nightlight", false)
+      }
+    }
+
+    Item {
+      Layout.alignment: Qt.AlignHCenter
+      Layout.preferredWidth: 34
+      Layout.preferredHeight: 34
+      implicitWidth: 34
+      implicitHeight: 34
       id: weatherButton
       clip: true
       Rectangle {
