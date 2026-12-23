@@ -1,6 +1,7 @@
 {
   lib,
   heavy,
+  lean,
   ...
 }: {
   imports =
@@ -9,11 +10,12 @@
       ./communication.nix
       ./development.nix
 
-      # Media tooling
-      ./bass.nix
-
       # Screen time tracking
       ./activitywatch.nix
+    ]
+    ++ lib.optionals (!lean) [
+      # Guitar amp and audio plugins
+      ./bass.nix
     ]
     ++ lib.optionals heavy [
       # Gaming workflows: fleet.heavy.enable, set per host

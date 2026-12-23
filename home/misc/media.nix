@@ -1,4 +1,8 @@
-{pkgs, ...}: {
+{
+  lean,
+  pkgs,
+  ...
+}: {
   home.packages = with pkgs; [
     playerctl
     pavucontrol
@@ -31,7 +35,7 @@
     };
 
     obs-studio = {
-      enable = true;
+      enable = !lean;
       plugins = with pkgs.obs-studio-plugins; [wlrobs];
     };
   };

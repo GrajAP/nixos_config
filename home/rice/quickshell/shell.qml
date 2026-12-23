@@ -165,6 +165,7 @@ ShellRoot {
   property int shutdownDelayMinutes: 30
   property string shutdownTimerMode: "shutdown"
   readonly property bool breaksEnabled: @breaksEnabled@
+  readonly property bool lean: @lean@
   property string shutdownCustomTarget: ""
   property string shutdownPendingTarget: ""
   property int shutdownRemaining: 0
@@ -543,7 +544,7 @@ ShellRoot {
   Process {
     id: kanataEventMonitor
     command: ["@kanataStatusMonitor@"]
-    running: true
+    running: !root.lean
     stdout: SplitParser {
       onRead: data => {
         if (data.startsWith("signal ") && !kanataStatusQuery.running)
@@ -738,7 +739,7 @@ ShellRoot {
     }
   }
   Component.onCompleted: {
-    kanataStatusQuery.running = true;
+    kanataStatusQuery.running = !root.lean;
     weatherQuery.running = true;
     calendarQuery.running = true;
     codexUsageQuery.running = true;
@@ -1463,6 +1464,13 @@ ShellRoot {
     if (shutdownTimerAction.running) shutdownTimerAction.running = false;
     shutdownTimerAction.exec(["@shutdownTimerTool@"].concat(args));
   }
+  function togglePowerMenu() {
+    root.closeWidget();
+    root.keybindHelpVisible = false;
+    root.launcherVisible = false;
+    root.notificationHistoryVisible = false;
+    root.powerVisible = !root.powerVisible;
+  }
   function refreshShutdownStatus() {
     root.runShutdownTimer(["status"]);
   }
@@ -2110,13 +2118,7 @@ ShellRoot {
   GlobalShortcut {
     name: "powerMenu"
     description: "Toggle power menu"
-    onPressed: {
-      root.closeWidget();
-      root.keybindHelpVisible = false;
-      root.launcherVisible = false;
-      root.notificationHistoryVisible = false;
-      root.powerVisible = !root.powerVisible;
-    }
+    onPressed: root.togglePowerMenu()
   }
   GlobalShortcut {
     name: "toggleBar"

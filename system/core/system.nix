@@ -111,7 +111,7 @@ in {
   programs = {
     ydotool.enable = true;
     spicetify = {
-      enable = true;
+      enable = !config.fleet.lean;
       wayland = true;
       spicetifyPackage = spicetifyCli;
       theme = lib.mkForce spicePkgs.themes.catppuccin;

@@ -1,5 +1,6 @@
 {
   config,
+  lean,
   lib,
   pkgs,
   ...
@@ -28,7 +29,7 @@
     '';
   };
   ipc = "${quickshellIpc}/bin/quickshell-ipc";
-  keybinds = import ./keybinds.nix {inherit config lib ipc;};
+  keybinds = import ./keybinds.nix {inherit config lib ipc lean;};
 in {
   wayland.windowManager.hyprland.settings = {
     inherit (keybinds) bind;

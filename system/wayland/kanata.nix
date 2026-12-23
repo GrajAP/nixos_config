@@ -1,9 +1,13 @@
-# Home-row mods on every desktop. Hosts only set
+# Home-row mods on every desktop without fleet.lean. Hosts only set
 # services.kanata.keyboards.internalKeyboard.devices. Keep the keyboard name:
 # quickshell and home/scripts/katana-switch drive
 # kanata-internalKeyboard.service by name.
 {
-  services.kanata = {
+  config,
+  lib,
+  ...
+}: {
+  services.kanata = lib.mkIf (!config.fleet.lean) {
     enable = true;
     keyboards.internalKeyboard = {
       extraArgs = ["--nodelay"];

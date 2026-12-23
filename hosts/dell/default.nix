@@ -23,6 +23,7 @@
     breaks = false;
     calendarHeader = false;
     autostart = false;
+    lean = true;
     wifiRandomMac = false;
     displayScale = 125;
   };
@@ -163,10 +164,6 @@
     upower.enable = true;
 
     fprintd.enable = true;
-
-    # No /dev/input/by-id here: an i8042/PS/2 keyboard has no persistent ID,
-    # so udev only gives it a by-path link.
-    kanata.keyboards.internalKeyboard.devices = ["/dev/input/by-path/platform-i8042-serio-0-event-kbd"];
   };
 
   hardware = {

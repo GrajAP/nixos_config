@@ -5,6 +5,7 @@
   breaks,
   calendarHeader,
   hostName,
+  lean,
   ...
 }: let
   calendarPython = pkgs.python3.withPackages (pythonPackages: [
@@ -215,7 +216,7 @@
     text = builtins.readFile ./scripts/quickshell-ipc.sh;
   };
   keybinds = import ../hyprland/keybinds.nix {
-    inherit config lib;
+    inherit config lib lean;
     ipc = "${quickshellIpc}/bin/quickshell-ipc";
   };
   shellConfig = pkgs.replaceVars ./shell.qml {
@@ -236,6 +237,10 @@
       else "false";
     calendarHeader =
       if calendarHeader
+      then "true"
+      else "false";
+    lean =
+      if lean
       then "true"
       else "false";
     keybindHelp = builtins.toJSON keybinds.help;
@@ -448,14 +453,17 @@
     }
   ];
 in {
-  home.packages = with pkgs; [
-    quickshell
-    quickshellIpc
-    spotifyLauncher
-    spotifyPickerTool
-  ];
+  home.packages =
+    [
+      pkgs.quickshell
+      quickshellIpc
+    ]
+    ++ lib.optionals (!lean) [
+      spotifyLauncher
+      spotifyPickerTool
+    ];
 
-  xdg.desktopEntries.spotify = {
+  xdg.desktopEntries.spotify = lib.mkIf (!lean) {
     name = "Spotify";
     genericName = "Music Player";
     comment = "Listen to music and podcasts";

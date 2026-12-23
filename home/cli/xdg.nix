@@ -1,4 +1,5 @@
 {
+  config,
   pkgs,
   lib,
   heavy,
@@ -20,7 +21,8 @@
       esac
 
       encoded_uri="$(jq -nr --arg uri "$uri" '$uri | @uri')"
-      exec ardia \
+      # Full path: ~/.local/bin/ardia is the command-line tool, not the browser.
+      exec ${config.home.profileDirectory}/bin/ardia \
         "https://mail.proton.me/inbox/#mailto=$encoded_uri"
     '';
   };

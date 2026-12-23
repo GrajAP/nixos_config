@@ -2,6 +2,7 @@
   config,
   lib,
   ipc,
+  lean,
 }: let
   mod = "ALT";
   modshift = "${mod} SHIFT";
@@ -32,7 +33,9 @@
       # The script stops a stale-but-running server and starts a fresh one.
       (binding "bind" "Launchers" "${mod}, RETURN" ''exec, foot${lib.optionalString config.programs.foot.server.enable "client"} -e herdr-launch'' "Open terminal")
       (binding "bind" "Launchers" "${mod}, SPACE" "global, quickshell:launcher" "Toggle application launcher")
-      (binding "bind" "Launchers" "${mod}, F" "exec, ardia" "Open Ardia browser")
+      # Full path: Ardia installs its command-line tool as ~/.local/bin/ardia,
+      # which comes first in PATH and only prints its help.
+      (binding "bind" "Launchers" "${mod}, F" "exec, ${config.home.profileDirectory}/bin/ardia" "Open Ardia browser")
       (binding "bind" "Launchers" "${mod}, D" "exec, ferdium" "Open Ferdium")
       (binding "bind" "Launchers" "${mod}, E" "exec, nemo" "Open file manager")
       (binding "bind" "Launchers" "${mod}, S" "exec, signal-desktop" "Open Signal")
@@ -76,7 +79,6 @@
       (binding "bind" "Quickshell" ", PRINT" "exec, ${ipc} tools screenshotEdit" "Select screenshot area and edit")
       (binding "bind" "Quickshell" ", PAUSE" "exec, ${ipc} tools voiceStart" "Start voice dictation")
       (binding "bindr" "Quickshell" ", PAUSE" "exec, ${ipc} tools voiceStop" "Stop voice dictation")
-      (binding "bind" "Quickshell" "${mod}, Q" "exec, katana-switch" "Toggle Kanata layout")
 
       (binding "bind" "T3 Code" "Control_L SHIFT, 2" "global, com.t3tools.T3Code:capture-window" "Capture window into T3 Code")
 
@@ -96,6 +98,8 @@
       (binding "bind" "Zoom" "${modshift}, mouse_down" "zoom-in" "Zoom in")
       (binding "bind" "Zoom" "${modshift}, mouse_up" "zoom-out" "Zoom out")
     ]
+    ++ lib.optional (!lean)
+    (binding "bind" "Quickshell" "${mod}, Q" "exec, katana-switch" "Toggle Kanata layout")
     ++ workspaces;
 
   luaCombo = combo: let

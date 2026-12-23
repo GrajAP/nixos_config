@@ -3,6 +3,7 @@
   config,
   displayScale,
   hostName,
+  lean,
   ...
 }: let
   # dell's HD 620 pays for blur and shadows in battery and frame time. The PC
@@ -81,7 +82,11 @@ in {
         };
         input = {
           kb_layout = "pl";
-          kb_options = "caps:none";
+          # Kanata turns Caps Lock into Esc/Ctrl. Without it the key would be dead.
+          kb_options =
+            if lean
+            then "caps:escape"
+            else "caps:none";
         };
         gestures = {
           workspace_swipe_forever = true;

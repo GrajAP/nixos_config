@@ -157,6 +157,7 @@ PanelWindow {
       Layout.preferredWidth: 34
       Layout.preferredHeight: 34
       id: kanataIcon
+      visible: !shell.lean
       radius: 8
       color: {
         if (!shell.kanataKnown) return Theme.surface;
@@ -286,6 +287,7 @@ PanelWindow {
     Item {
       Layout.alignment: Qt.AlignHCenter
       id: mediaButton
+      visible: !shell.lean
       Layout.preferredWidth: 34
       Layout.preferredHeight: 34
       implicitWidth: 34
@@ -498,9 +500,9 @@ PanelWindow {
         anchors.fill: parent
         hoverEnabled: true
         cursorShape: Qt.PointingHandCursor
-        onEntered: shell.showHoverWidget("shutdown")
-        onExited: shell.leaveHoverWidgetButton("shutdown")
-        onClicked: shell.showHoverWidget("shutdown", false)
+        onEntered: if (!shell.lean) shell.showHoverWidget("shutdown")
+        onExited: if (!shell.lean) shell.leaveHoverWidgetButton("shutdown")
+        onClicked: shell.lean ? shell.togglePowerMenu() : shell.showHoverWidget("shutdown", false)
       }
     }
 

@@ -5,6 +5,7 @@
   inputs,
   autostart,
   hostName,
+  lean,
   ...
 }: let
   autoShutdown = pkgs.writeShellApplication {
@@ -473,8 +474,17 @@ in {
       latitude = "52";
       longitude = "21";
       temperature = {
-        day = 6200;
-        night = 3000;
+        # The dell panel is too dim even at full backlight, and 3000 K takes away
+        # roughly half of the white luminance. 5500 K still cuts some blue light but
+        # keeps close to 90%.
+        day =
+          if hostName == "dell"
+          then 6500
+          else 6200;
+        night =
+          if hostName == "dell"
+          then 5500
+          else 3000;
       };
       systemdTarget = "graphical-session.target";
     };
@@ -566,7 +576,7 @@ in {
         };
         Install.WantedBy = ["graphical-session.target"];
       };
-      auto-shutdown = {
+      auto-shutdown = lib.mkIf (!lean) {
         Unit = {
           Description = "Run the shutdown widget timer, waiting for AI agents";
           After = ["graphical-session.target"];

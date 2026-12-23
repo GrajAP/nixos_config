@@ -34,6 +34,9 @@ Done:
 - Lid closed on battery: suspend, then hibernate to the disk swap after 2 h.
 - No VS Code, Zed, LibreOffice, Krita, Postman, Antigravity, Google Cloud SDK, Wine or Android emulator: all `fleet.heavy`. The Android SDK stays, `EDITOR` is nvim.
 - Wispr Flow starts by hand only: its autostart unit is masked with `fleet.autostart = false`.
+- `fleet.lean = true`: no Spotify, Kanata or auto-shutdown timer (nor their bar buttons), no OBS, Audacity, EasyEffects, Guitarix, Crosspipe, Calf or Solaar. The power button opens the power menu, Caps Lock is Esc.
+- Night light is 5500 K, not 3000 K: the panel is too dim even at full backlight.
+- Measured on battery 2026-12-23: 48 Hz instead of 60 Hz saves nothing. The CPU package takes 1-1.5 W of about 7 W.
 - zram swap is 100% of RAM: it compresses about 4:1, and at 50% it overflowed to the SATA disk.
 - SSH dell → grajpap: key `~/.ssh/id_ed25519_dell_to_grajpap` (outside Nix, like the lenovo key), `Host grajpap` in `~/.ssh/config` (port 2222), public key in `system/desktop/default.nix`. Works once the PC has rebuilt with it.
 

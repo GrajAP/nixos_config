@@ -51,6 +51,19 @@
       '';
     };
 
+    lean = lib.mkOption {
+      type = lib.types.bool;
+      default = false;
+      description = ''
+        Whether to leave out Spotify, Kanata and the auto-shutdown timer,
+        together with their bar buttons, and the audio and recording tools:
+        OBS, Audacity, EasyEffects, Guitarix, Crosspipe, Calf and Solaar.
+
+        dell is a browser and T3 Code terminal, where they only cost memory and
+        wakeups. The power button in the bar then opens the power menu.
+      '';
+    };
+
     wifiRandomMac = lib.mkOption {
       type = lib.types.bool;
       default = true;
@@ -95,7 +108,7 @@
         # home-manager modules cannot read NixOS options directly, so the
         # per-host fallback scale, break-timer switch, calendar chrome and
         # autostart switch are passed in the same way `heavy` is.
-        inherit (config.fleet) displayScale breaks calendarHeader autostart;
+        inherit (config.fleet) displayScale breaks calendarHeader autostart lean;
       };
       useGlobalPkgs = true;
       useUserPackages = true;
