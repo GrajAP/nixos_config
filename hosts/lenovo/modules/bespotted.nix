@@ -114,7 +114,10 @@
     ${pkgs.coreutils}/bin/timeout 90m ${mediaMirror} || media_status=$?
     dump=${stageDir}/bespotted.dump
     rm -f "$dump"
-    ${compose} exec -T postgres pg_dump -U bespotted -d bespotted -Fc > "$dump"
+    # The privacy policy promises that the day's guest key is gone after the day,
+    # so no backup may keep it.
+    ${compose} exec -T postgres pg_dump -U bespotted -d bespotted -Fc \
+      --exclude-table-data='*.guest_view_salts' > "$dump"
     ${compose} exec -T postgres pg_restore --list < "$dump" > /dev/null
     ${lib.getExe pkgs.restic} -r ${lib.escapeShellArg config.backup.resticRepository} backup \
       ${stageDir} \
