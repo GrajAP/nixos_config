@@ -19,7 +19,7 @@ ShellRoot {
   function primaryScreenName(): string {
     const screens = Quickshell.screens;
     for (let i = 0; i < screens.length; i++) {
-      if (screens[i].name === "DP-1") return screens[i].name;
+      if (screens[i].name === @primaryMonitor@) return screens[i].name;
     }
     return screens.length > 0 ? screens[0].name : "";
   }

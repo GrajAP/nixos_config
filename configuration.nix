@@ -47,7 +47,7 @@
 
         The applications (signal, ferdium, ardia, kdeconnect, t3code, the
         NetworkManager applet) are delayed systemd user units wanted by
-        graphical-session.target. dell turns this off and starts only t3code.
+        graphical-session.target. T3 Code has its own switch, t3codeAutostart.
       '';
     };
 
@@ -77,6 +77,81 @@
       '';
     };
 
+    laptop = lib.mkOption {
+      type = lib.types.bool;
+      default = false;
+      description = ''
+        Whether this desktop is a weak machine on a battery.
+
+        Turns off Hyprland blur and shadows, leaves the backlight alone at login,
+        decodes browser video on the GPU, runs Quickshell in session.slice (whose
+        weights hosts/dell sets) and looks for T3 Code updates every 12 h.
+      '';
+    };
+
+    x11Electron = lib.mkOption {
+      type = lib.types.bool;
+      default = false;
+      description = ''
+        Whether Chromium and Electron apps run through XWayland.
+
+        For GPUs whose Wayland path crashes them, see system/wayland.
+      '';
+    };
+
+    ardiaChannel = lib.mkOption {
+      type = lib.types.enum ["stable" "nightly"];
+      default = "stable";
+      description = "Which pin in apps/ardia this host installs.";
+    };
+
+    t3codeAutostart = lib.mkOption {
+      type = lib.types.bool;
+      default = config.fleet.autostart;
+      defaultText = lib.literalExpression "config.fleet.autostart";
+      description = "Whether T3 Code starts with the session, also when autostart is off.";
+    };
+
+    t3GateRemotes = lib.mkOption {
+      type = lib.types.listOf lib.types.str;
+      default = [];
+      description = "SSH hosts that T3 Gate asks for running agents: the other machines of the fleet.";
+    };
+
+    nightLight = {
+      day = lib.mkOption {
+        type = lib.types.ints.positive;
+        default = 6200;
+        description = "Colour temperature by day, in kelvin.";
+      };
+      night = lib.mkOption {
+        type = lib.types.ints.positive;
+        default = 3000;
+        description = "Colour temperature by night, in kelvin.";
+      };
+    };
+
+    monitors = {
+      primary = lib.mkOption {
+        type = lib.types.nullOr lib.types.str;
+        default = null;
+        example = "DP-1";
+        description = "Output of the fixed main monitor. Null on a host without fixed monitors.";
+      };
+      side = lib.mkOption {
+        type = lib.types.nullOr lib.types.str;
+        default = null;
+        example = "DP-2";
+        description = "Output of the portrait monitor left of the main one. Special workspaces open there.";
+      };
+      sideFallback = lib.mkOption {
+        type = lib.types.nullOr lib.types.str;
+        default = null;
+        example = "HDMI-A-1";
+        description = "Second cable to the same side monitor, used when `side` is not detected.";
+      };
+    };
+
     displayScale = lib.mkOption {
       type = lib.types.ints.unsigned;
       default = 100;
@@ -102,12 +177,7 @@
       extraSpecialArgs = {
         inherit inputs;
         heavy = config.fleet.heavy.enable;
-        # The T3 Gate home module picks its SSH remotes from the host name, so
-        # each desktop asks the two machines that are not itself.
-        hostName = config.networking.hostName;
-        # home-manager modules cannot read NixOS options directly, so the
-        # per-host fallback scale, break-timer switch, calendar chrome and
-        # autostart switch are passed in the same way `heavy` is.
+        inherit (config) fleet;
         inherit (config.fleet) displayScale breaks calendarHeader autostart lean;
       };
       useGlobalPkgs = true;

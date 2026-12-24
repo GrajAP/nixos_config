@@ -26,7 +26,7 @@ _: {
           };
         };
       };
-      pulse. enable = true;
+      pulse.enable = true;
       jack.enable = true;
     };
     pulseaudio.support32Bit = true;

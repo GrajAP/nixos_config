@@ -12,7 +12,7 @@
   environment = {
     # Mesa 26.3.1 on Polaris (grajpap RX 580) returns AMD modifier 0x02000001d0d80400,
     # whose signed 32-bit EGLint check crashes Chromium/Electron GPU processes on Wayland.
-    sessionVariables.NIXOS_OZONE_WL = lib.mkIf (config.networking.hostName != "grajpap") "1";
+    sessionVariables.NIXOS_OZONE_WL = lib.mkIf (!config.fleet.x11Electron) "1";
     variables = {
       _JAVA_AWT_WM_NONEREPARENTING = "1";
       GDK_BACKEND = "wayland,x11";

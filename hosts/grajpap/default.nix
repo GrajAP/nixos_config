@@ -77,6 +77,13 @@ in {
     # See system/core/bootloader.nix.
     dualBoot = true;
     heavy.enable = true;
+    x11Electron = true;
+    t3GateRemotes = ["lenovo-user-ts" "dellap"];
+    monitors = {
+      primary = "DP-1";
+      side = "DP-2";
+      sideFallback = "HDMI-A-1";
+    };
     autoRebuild = {
       enable = true;
       # The PC sleeps, so the wall clock is a suggestion: Persistent=true below

@@ -2,13 +2,14 @@
   lib,
   config,
   displayScale,
-  hostName,
+  fleet,
   lean,
   ...
 }: let
-  # dell's HD 620 pays for blur and shadows in battery and frame time. The PC
-  # keeps the full look.
-  laptop = hostName == "dell";
+  # Blur and shadows cost battery and frame time on a weak GPU.
+  inherit (fleet) laptop;
+  inherit (fleet.monitors) primary side;
+  sideOutputs = lib.filter (output: output != null) [side fleet.monitors.sideFallback];
 in {
   wayland.windowManager.hyprland = {
     enable = true;
@@ -231,82 +232,59 @@ in {
           style = "slidevert";
         }
       ];
-      monitor = [
-        {
-          output = "DP-1";
+      monitor =
+        lib.optional (primary != null) {
+          output = primary;
           mode = "2560x1440@144";
           position = "0x0";
           scale = 1;
         }
-        {
-          output = "DP-2";
-          mode = "2560x1440@144";
-          position = "-1440x0";
-          scale = 1;
-          transform = 1;
-        }
-        {
-          output = "DP-2";
-          reserved = {
-            top = 0;
-            bottom = 955;
-            left = 0;
-            right = 0;
-          };
-        }
-        # Catch-all for anything not named above. On the PC every output is
-        # explicit, so this only matters for dell, whose panel is eDP-1 and
-        # would otherwise land at scale 1 on a 141 PPI screen. Keeping it last
-        # means an explicit rule always wins.
-        {
-          output = "";
-          mode = "preferred";
-          # Nix's `/` is integer division on two ints, so 125 / 100 silently
-          # yields 1. The 100.0 forces a float.
-          scale = displayScale / 100.0;
-        }
-      ];
-      workspace_rule = [
-        {
-          workspace = "1";
-          monitor = "DP-1";
-          default = true;
-        }
-        {
-          workspace = "2";
-          monitor = "DP-1";
-        }
-        {
-          workspace = "3";
-          monitor = "DP-1";
-        }
-        {
-          workspace = "4";
-          monitor = "DP-1";
-        }
-        {
-          workspace = "5";
-          monitor = "DP-1";
-        }
-        {
-          workspace = "m[DP-2]";
-          layout_opts = {
-            direction = "down";
-          };
-        }
-        {
-          workspace = "m[HDMI-A-1]";
-          layout_opts = {
-            direction = "down";
-          };
-        }
-        {
-          workspace = "m[DP-1]";
-          layout_opts = {
-            direction = "right";
-          };
-        }
-      ];
+        ++ lib.optionals (side != null) [
+          {
+            output = side;
+            mode = "2560x1440@144";
+            position = "-1440x0";
+            scale = 1;
+            transform = 1;
+          }
+          {
+            output = side;
+            reserved = {
+              top = 0;
+              bottom = 955;
+              left = 0;
+              right = 0;
+            };
+          }
+        ]
+        ++ [
+          # Catch-all for outputs without a rule above, like a laptop panel. Last,
+          # so an explicit rule always wins.
+          {
+            output = "";
+            mode = "preferred";
+            # Nix's `/` is integer division on two ints, so 125 / 100 silently
+            # yields 1. The 100.0 forces a float.
+            scale = displayScale / 100.0;
+          }
+        ];
+      workspace_rule =
+        lib.optionals (primary != null) (map (workspace:
+            {
+              inherit workspace;
+              monitor = primary;
+            }
+            // lib.optionalAttrs (workspace == "1") {default = true;})
+          ["1" "2" "3" "4" "5"])
+        ++ map (output: {
+          workspace = "m[${output}]";
+          layout_opts.direction = "down";
+        })
+        sideOutputs
+        ++ lib.optional (primary != null) {
+          workspace = "m[${primary}]";
+          layout_opts.direction = "right";
+        };
       # NOTE: hyprlang `windowgroup` lines have no Lua equivalent for named
       # auto-groups. Windows still auto-move to the special workspaces via
       # the rules below; only tab-grouping was dropped.

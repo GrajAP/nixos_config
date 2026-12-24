@@ -108,11 +108,12 @@
     modList = lib.filter (m: m != "") (
       lib.splitString " " (lib.concatStringsSep " " (lib.init parts))
     );
-    luaMods = map (m:
-      if m == "Control_L"
-      then "CTRL"
-      else m)
-    modList;
+    luaMods =
+      map (m:
+        if m == "Control_L"
+        then "CTRL"
+        else m)
+      modList;
     prefix = lib.concatStringsSep " + " luaMods;
   in
     if prefix == ""

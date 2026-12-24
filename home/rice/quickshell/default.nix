@@ -4,7 +4,7 @@
   pkgs,
   breaks,
   calendarHeader,
-  hostName,
+  fleet,
   lean,
   ...
 }: let
@@ -255,6 +255,7 @@
       then "true"
       else "false";
     keybindHelp = builtins.toJSON keybinds.help;
+    primaryMonitor = builtins.toJSON fleet.monitors.primary;
   };
   launcherWindowConfig = pkgs.replaceVars ./LauncherWindow.qml {
     uwsm = lib.getExe pkgs.uwsm;
@@ -538,7 +539,7 @@ in {
       RestartSec = 2;
       Environment = ["QS_NO_RELOAD_POPUP=1"];
       # dell gives this slice more CPU and protects its memory (hosts/dell).
-      Slice = lib.mkIf (hostName == "dell") "session.slice";
+      Slice = lib.mkIf fleet.laptop "session.slice";
     };
     Install.WantedBy = ["graphical-session.target"];
   };

@@ -26,23 +26,17 @@ if True:
 
       USER = environ.get("USER", "grajpap")
       # Nextcloud runs on lenovo so the widget works while this machine sleeps.
-      # It is served under /nextcloud there because tailscale serve already
-      # owns the root path for HomeNest.
       BASE_URL = "https://lenovo.tail138448.ts.net/nextcloud"
       # ssh alias for the same machine, used only to re-collect the app password
       # when the cached one has been rotated away.
       LENOVO_HOST = "lenovo-user-ts"
       # urljoin() throws away any path in BASE_URL when handed an absolute one,
       # so every path built here has to carry the prefix itself. The hrefs DAV
-      # returns already contain it, which is why only the literals below needed
-      # changing.
+      # returns already contain it.
       WEBROOT = urlsplit(BASE_URL).path.rstrip("/")
       CALENDAR_HOME = f"{WEBROOT}/remote.php/dav/calendars/{USER}/"
       NOTES_API = f"{WEBROOT}/index.php/apps/notes/api/v1/notes"
-      # Deliberately not "nextcloud-app-password": that path is owned by the
-      # nextcloud-quickshell-token service in system/sync/default.nix, which
-      # mints a token against the Nextcloud still running on this machine and
-      # would silently break this widget. This one is issued by lenovo.
+      # Issued by lenovo, see refresh_password().
       PASSWORD_FILE = Path.home() / ".config/quickshell/nextcloud-lenovo-app-password"
       UNDO_FILE = Path.home() / ".cache/quickshell/calendar-undo.json"
       CACHE_FILE = Path(environ.get("XDG_CACHE_HOME") or Path.home() / ".cache") / "quickshell/calendar-cache.json"
@@ -83,11 +77,8 @@ if True:
 
       # The token lenovo mints for this widget is rotated monthly
       # (nextcloud-quickshell-token-rotate on hosts/lenovo), which deletes the
-      # old one server-side. A cached copy therefore goes stale on its own and
-      # used to leave the widget permanently empty until someone re-collected
-      # it by hand. Re-collect it here instead: occ is local-only, so the
-      # supported path is the token-print wrapper over the fleet key, which the
-      # desktop already has passwordless sudo for.
+      # old one server-side, so a cached copy goes stale on its own. Re-collect
+      # it here: occ is local-only, so this runs the token-print wrapper over SSH.
       def refresh_password():
           result = run(
               [

@@ -2,7 +2,7 @@
   pkgs,
   config,
   lib,
-  hostName,
+  fleet,
   heavy,
   ...
 }: let
@@ -51,18 +51,13 @@ in {
     channel = "nightly";
     vscode = heavy;
     # Every nightly is a ~250 MB download, so the laptop looks less often.
-    updateInterval = lib.mkIf (hostName == "dell") "12h";
+    updateInterval = lib.mkIf fleet.laptop "12h";
   };
 
-  # Local gate the T3 Gate browser extension polls. Each desktop checks the two
-  # hosts that are not itself; the heavy PC is grajpap, the other desktop is
-  # dellap on the tailnet.
+  # Local gate the T3 Gate browser extension polls.
   t3Gate = {
     enable = true;
-    remotes =
-      if hostName == "dell"
-      then ["lenovo-user-ts" "grajpap"]
-      else ["lenovo-user-ts" "dellap"];
+    remotes = fleet.t3GateRemotes;
   };
 
   imports = [

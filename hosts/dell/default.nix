@@ -26,6 +26,16 @@
     lean = true;
     wifiRandomMac = false;
     displayScale = 125;
+    laptop = true;
+    ardiaChannel = "nightly";
+    t3codeAutostart = true;
+    t3GateRemotes = ["lenovo-user-ts" "grajpap"];
+    # The panel is too dim even at full backlight, and 3000 K takes away roughly
+    # half of the white luminance. 5500 K keeps close to 90%.
+    nightLight = {
+      day = 6500;
+      night = 5500;
+    };
   };
 
   powerManagement = {

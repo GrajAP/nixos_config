@@ -14,14 +14,13 @@ Android phones configured around them.
 | Name | What | Access |
 | --- | --- | --- |
 | `grajpap` | PC, desktop + heavy extras + hosting | this checkout, local shell |
-| `lenovo` | headless laptop server (Nextcloud, Bespotted production) | dev: `ssh lenovo-user` / `ssh lenovo-user-ts`, no sudo. Admin: `ssh lenovo-admin-ts`, `sudo -i` NOPASSWD |
+| `lenovo` | headless laptop server (Nextcloud, Bespotted production) | `ssh lenovo-user` / `ssh lenovo-user-ts`, passwordless sudo |
 | `dell` (`dellap`) | uni laptop, desktop minus heavy | `ssh dell` / `dell-lan`: `fleet/dell.md` |
 | `poco-x4-pro-5g` | test phone, USB to lenovo | `adb devices` on lenovo |
 | `grajpap-9a` | Pixel 9a | `adb devices` on the host it is docked to |
 
-Root SSH on lenovo is disabled. On the PC, `lenovo`/`lenovo-ts` are aliases
-of `lenovo-user`/`lenovo-user-ts` (user `grajpap`, `IdentitiesOnly yes`); use
-`lenovo-admin-ts` for anything that needs sudo or the production Docker.
+Root SSH on lenovo is disabled. `docker` there is the rootless dev daemon; the
+production one needs `sudo docker`.
 
 ## Desktop profiles
 
@@ -35,6 +34,8 @@ of `home/` (same binds/shell/env). Divergence:
 - `fleet.dualBoot` (default `false`, `true` only in `hosts/grajpap/`) gates the
   Windows GRUB entry, `ntfs`, and the `pcie_aspm=off` / `nvme.noacpi=1` kernel
   params. Keep it off on battery machines.
+- Per-host differences are `fleet.*` options (declared in `configuration.nix`,
+  set in `hosts/`). Shared modules never compare the host name.
 - `lenovo` never touches the desktop stack, headless on purpose. It imports
   `system/agents` because there is no home-manager there.
 - `system/desktop` (KDE Connect, Tailscale recovery flag) is PC-only; dell
@@ -55,7 +56,7 @@ of `home/` (same binds/shell/env). Divergence:
   shellcheck). Must pass before claiming done.
 - Desktop SSH is key-only by policy (`PasswordAuthentication = false` in
   `system/wayland/services.nix`). A password will never work; add a key.
-- `lenovo` builds against `nixpkgs-stable` (25.11); unstable packages come
+- `lenovo` builds against `nixpkgs-stable` (26.11); unstable packages come
   from `specialArgs.unstablePkgs`. Do not add a second unstable input.
 - Laptop config lives in `hosts/lenovo/`, one module per concern. No
   home-manager on lenovo.

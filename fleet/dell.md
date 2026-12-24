@@ -21,7 +21,7 @@ Done:
 - Whisper dictation (`home/features/voice.nix`) and ollama are `fleet.heavy` only. Dictation from dell goes through T3 Code on another host.
 - VA-API (`intel-media-driver`) plus VA-API flags for Ardia, so video decodes on the GPU, not the CPU.
 - Ardia (nightly) is the only browser.
-- Hyprland blur and shadows off on dell only (`home/rice/hyprland/config.nix`); grajpap keeps them.
+- Hyprland blur and shadows off (`fleet.laptop`); grajpap keeps them.
 - Smooth first, battery second. CPU on battery: `balance_performance` capped at 80% (no turbo). On the charger: `performance` with turbo.
 - Hyprland and Quickshell get 10x the CPU weight of apps and 512 MB protected from swap (`session.slice`), so a busy browser does not drop their frames.
 - TLP on battery: PCIe runtime PM on (`RUNTIME_PM_ON_BAT = "auto"`). On the charger wifi power saving is off, for lower latency to grajpap and lenovo.

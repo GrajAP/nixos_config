@@ -106,10 +106,10 @@ in {
   systemd = {
     services =
       lib.listToAttrs (map (name:
-        lib.nameValuePair "github-runner-${name}" {
-          unitConfig.ConditionPathExists = tokenFile name;
-        })
-      names)
+          lib.nameValuePair "github-runner-${name}" {
+            unitConfig.ConditionPathExists = tokenFile name;
+          })
+        names)
       // {
         # CI runs builds and test containers over docker.sock; without matching
         # weights, dockerd competes at the default weight of 100.

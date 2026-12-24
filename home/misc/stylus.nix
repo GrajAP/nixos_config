@@ -1,7 +1,7 @@
 {
   pkgs,
   lib,
-  hostName,
+  fleet,
   ...
 }: let
   # Preset mirroring https://catppuccin-userstyles-customizer.uncenter.dev/
@@ -196,14 +196,13 @@
 
   # Chromium keeps VA-API off on Linux unless asked. On the laptop the CPU
   # is the bottleneck, so decode video on the iGPU (driver in hosts/dell).
-  vaapiFlags = lib.optionals (hostName == "dell") [
+  vaapiFlags = lib.optionals fleet.laptop [
     "--enable-features=AcceleratedVideoDecodeLinuxGL,AcceleratedVideoDecodeLinuxZeroCopyGL"
   ];
 
   ardia = pkgs.callPackage ../../apps/ardia/package.nix {
-    # dell follows the nightly channel, the other hosts stay on stable.
     release = lib.importJSON (
-      if hostName == "dell"
+      if fleet.ardiaChannel == "nightly"
       then ../../apps/ardia/nightly.json
       else ../../apps/ardia/release.json
     );
@@ -214,7 +213,7 @@
       ]
       ++ vaapiFlags;
     ozonePlatform =
-      if hostName == "grajpap"
+      if fleet.x11Electron
       then "x11"
       else null;
   };

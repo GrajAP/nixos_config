@@ -4,10 +4,11 @@
   lib,
   inputs,
   autostart,
-  hostName,
+  fleet,
   lean,
   ...
 }: let
+  inherit (fleet.monitors) primary side sideFallback;
   autoShutdown = pkgs.writeShellApplication {
     name = "auto-shutdown";
     runtimeInputs = with pkgs; [
@@ -129,16 +130,15 @@
         exit 0
       }
 
-      # Only the shutdown widget's timer powers off. The nightly 00:00-06:00
-      # shutdown is gone: the PC hosts CI and dev backends overnight now.
+      # Only the shutdown widget's timer powers off.
       while true; do
         handle_custom_deadline && { sleep 1; continue; }
         sleep "$poll_seconds"
       done
     '';
   };
-  ensureDp2Monitor = pkgs.writeShellApplication {
-    name = "ensure-dp-2-monitor";
+  ensureSideMonitor = pkgs.writeShellApplication {
+    name = "ensure-side-monitor";
     runtimeInputs = with pkgs; [
       coreutils
       hyprland
@@ -148,7 +148,6 @@
     text = ''
       set -eu
 
-      # DP-2 is preferred. HDMI-A-1 is the same physical side monitor used as fallback.
       active_monitor() {
         hyprctl monitors -j | jq -e --arg name "$1" '
           any(.[]; .name == $name
@@ -158,34 +157,38 @@
         ' >/dev/null
       }
 
-      hyprctl keyword monitor DP-2,2560x1440@144,-1440x0,1,transform,1 >/dev/null || true
-      hyprctl keyword monitor DP-2,addreserved,0,955,0,0 >/dev/null || true
+      # Applies the side monitor's rules to one output.
+      configure() {
+        hyprctl keyword monitor "$1,2560x1440@144,-1440x0,1,transform,1" >/dev/null || true
+        hyprctl keyword monitor "$1,addreserved,0,955,0,0" >/dev/null || true
+      }
+
+      side=${lib.escapeShellArg side}
+      # Second cable to the same monitor, may be empty.
+      fallback=${lib.escapeShellArg (lib.defaultTo "" sideFallback)}
+
+      configure "$side"
       for _ in $(seq 1 8); do
-        if active_monitor DP-2; then
+        if active_monitor "$side"; then
           break
         fi
         hyprctl dispatch 'hl.dsp.dpms("on")' || true
         sleep 1
       done
 
-      if active_monitor DP-2; then
-        hyprctl keyword monitor DP-2,2560x1440@144,-1440x0,1,transform,1 >/dev/null || true
-        hyprctl keyword monitor DP-2,addreserved,0,955,0,0 >/dev/null || true
-        hyprctl keyword monitor HDMI-A-1,disable >/dev/null || true
-        sync-special-workspaces-monitor || true
-        exit 0
-      fi
-
-      hyprctl keyword monitor HDMI-A-1,2560x1440@144,-1440x0,1,transform,1 >/dev/null || true
-      hyprctl keyword monitor HDMI-A-1,addreserved,0,955,0,0 >/dev/null || true
-      if active_monitor HDMI-A-1; then
-        sync-special-workspaces-monitor || true
-        exit 0
+      if active_monitor "$side"; then
+        configure "$side"
+        if [ -n "$fallback" ]; then
+          hyprctl keyword monitor "$fallback,disable" >/dev/null || true
+        fi
+      elif [ -n "$fallback" ]; then
+        configure "$fallback"
       fi
 
       sync-special-workspaces-monitor || true
-      echo "hyprland-dp2-fix: neither DP-2 nor HDMI-A-1 side monitor detected on login" >&2
-      exit 0
+      if ! active_monitor "$side" && ! active_monitor "$fallback"; then
+        echo "ensure-side-monitor: side monitor not detected on login" >&2
+      fi
     '';
   };
   specialWorkspaceMonitor = pkgs.writeShellApplication {
@@ -194,18 +197,16 @@
       hyprland
       jq
     ];
+    # The first fixed monitor that is on, else the focused one.
     text = ''
       set -euo pipefail
 
-      hyprctl monitors -j | jq -r '
-        [ .[]
-          | select(
-              (.name == "DP-2" or .name == "HDMI-A-1")
-              and (((.disabled // false) | not))
-              and ((.width // 0) > 0)
-              and ((.height // 0) > 0)
-            )
-        ] | sort_by(if .name == "DP-2" then 0 else 1 end) | .[0].name // "DP-1"
+      hyprctl monitors -j | jq -r --argjson preferred ${lib.escapeShellArg (builtins.toJSON (lib.filter (output: output != null) [side sideFallback primary]))} '
+        [ .[] | select(((.disabled // false) | not) and ((.width // 0) > 0) and ((.height // 0) > 0)) ] as $active
+        | [ $preferred[] | . as $name | select(any($active[]; .name == $name)) ][0]
+          // ([ $active[] | select(.focused) ][0].name)
+          // $active[0].name
+          // empty
       '
     '';
   };
@@ -289,167 +290,168 @@
     Install.WantedBy = ["graphical-session.target"];
   };
   # dell is a T3 Code terminal: the one app it starts even without autostart.
-  t3codeAutostart = autostart || hostName == "dell";
+  inherit (fleet) t3codeAutostart;
 in {
   imports = [./config.nix ./binds.nix];
-  home.packages = with pkgs;
-  with inputs.hyprcontrib.packages.${pkgs.stdenv.hostPlatform.system}; [
-    libnotify
-    emote
-    wireplumber
-    nwg-look
+  home.packages =
+    with pkgs;
+    with inputs.hyprcontrib.packages.${pkgs.stdenv.hostPlatform.system}; [
+      libnotify
+      emote
+      wireplumber
+      nwg-look
 
-    brightnessctl
-    pamixer
-    # Tray applet for NetworkManager: scanning, joining and editing wifi
-    # connections without dropping to a TUI. Qualified with pkgs because the
-    # `with inputs.hyprcontrib...` above shadows it for the rest of this list.
-    pkgs.networkmanagerapplet
-    slurp
-    grim
-    wl-clip-persist
-    wl-clipboard
-    wtype
-    pngquant
-    cliphist
-    uair
-    autoShutdown
-    clipboardHistoryStore
-    secureSessionLock
-    specialWorkspaceMonitor
-    syncSpecialWorkspacesMonitor
-    (writeShellApplication {
-      name = "launch-obsidian-tools";
-      runtimeInputs = with pkgs; [
-        bash
-        coreutils
-        hyprland
-        jq
-        specialWorkspaceMonitor
-      ];
-      text = ''
-        set -euo pipefail
-
-        # The window class is md.obsidian.Obsidian, and the electron process
-        # name does not contain a bare "obsidian", so match the class.
-        obsidian='select((.class // "") | ascii_downcase | test("obsidian"))'
-
-        if ! hyprctl clients -j | jq -e "any(.[]; $obsidian)" >/dev/null; then
-          env -u ELECTRON_RUN_AS_NODE -u ELECTRON_NO_ATTACH_CONSOLE obsidian >/dev/null 2>&1 &
-        fi
-
-        for _ in $(seq 1 30); do
-          if hyprctl clients -j | jq -e "any(.[]; $obsidian)" >/dev/null; then
-            monitor="$(special-workspace-monitor)"
-            hyprctl clients -j | jq -r ".[] | $obsidian | .address" | while read -r addr; do
-              [ -n "$addr" ] || continue
-              hyprctl dispatch "hl.dsp.window.move({ workspace = \"special:tools\", follow = false, window = \"address:$addr\" })" >/dev/null 2>&1 || true
-            done
-            hyprctl dispatch "hl.dsp.workspace.move({ workspace = \"special:tools\", monitor = \"$monitor\" })" >/dev/null 2>&1 || true
-            if ! hyprctl monitors -j | jq -e 'any(.[]; (.specialWorkspace.name // "") == "special:tools")' >/dev/null; then
-              toggle-special-workspace tools
-            fi
-            addr="$(hyprctl clients -j | jq -r "[.[] | $obsidian][0].address // empty")"
-            if [ -n "$addr" ]; then
-              hyprctl dispatch "hl.dsp.focus({ window = \"address:$addr\" })" >/dev/null
-            fi
-            exit 0
-          fi
-          sleep 1
-        done
-      '';
-    })
-    (
-      writeShellApplication {
-        name = "micmute";
-        runtimeInputs = [libnotify pamixer];
+      brightnessctl
+      pamixer
+      # Tray applet for NetworkManager: scanning, joining and editing wifi
+      # connections without dropping to a TUI. Qualified with pkgs because the
+      # `with inputs.hyprcontrib...` above shadows it for the rest of this list.
+      pkgs.networkmanagerapplet
+      slurp
+      grim
+      wl-clip-persist
+      wl-clipboard
+      wtype
+      pngquant
+      cliphist
+      uair
+      autoShutdown
+      clipboardHistoryStore
+      secureSessionLock
+      specialWorkspaceMonitor
+      syncSpecialWorkspacesMonitor
+      (writeShellApplication {
+        name = "launch-obsidian-tools";
+        runtimeInputs = with pkgs; [
+          bash
+          coreutils
+          hyprland
+          jq
+          specialWorkspaceMonitor
+        ];
         text = ''
           set -euo pipefail
 
-          if [ "$(pamixer --default-source --get-mute)" = "true" ]; then
-            pamixer --default-source --unmute
-            notify-send -t 1500 "Microphone" "Unmuted"
-          else
-            pamixer --default-source --mute
-            notify-send -u critical -t 1500 "Microphone" "Muted"
+          # The window class is md.obsidian.Obsidian, and the electron process
+          # name does not contain a bare "obsidian", so match the class.
+          obsidian='select((.class // "") | ascii_downcase | test("obsidian"))'
+
+          if ! hyprctl clients -j | jq -e "any(.[]; $obsidian)" >/dev/null; then
+            env -u ELECTRON_RUN_AS_NODE -u ELECTRON_NO_ATTACH_CONSOLE obsidian >/dev/null 2>&1 &
           fi
+
+          for _ in $(seq 1 30); do
+            if hyprctl clients -j | jq -e "any(.[]; $obsidian)" >/dev/null; then
+              monitor="$(special-workspace-monitor)"
+              hyprctl clients -j | jq -r ".[] | $obsidian | .address" | while read -r addr; do
+                [ -n "$addr" ] || continue
+                hyprctl dispatch "hl.dsp.window.move({ workspace = \"special:tools\", follow = false, window = \"address:$addr\" })" >/dev/null 2>&1 || true
+              done
+              hyprctl dispatch "hl.dsp.workspace.move({ workspace = \"special:tools\", monitor = \"$monitor\" })" >/dev/null 2>&1 || true
+              if ! hyprctl monitors -j | jq -e 'any(.[]; (.specialWorkspace.name // "") == "special:tools")' >/dev/null; then
+                toggle-special-workspace tools
+              fi
+              addr="$(hyprctl clients -j | jq -r "[.[] | $obsidian][0].address // empty")"
+              if [ -n "$addr" ]; then
+                hyprctl dispatch "hl.dsp.focus({ window = \"address:$addr\" })" >/dev/null
+              fi
+              exit 0
+            fi
+            sleep 1
+          done
         '';
-      }
-    )
-    (
-      writeShellApplication {
-        name = "toggle-special-workspace";
-        runtimeInputs = with pkgs; [hyprland jq specialWorkspaceMonitor];
-        text = ''
-          set -eu
+      })
+      (
+        writeShellApplication {
+          name = "micmute";
+          runtimeInputs = [libnotify pamixer];
+          text = ''
+            set -euo pipefail
 
-          if [ "$#" -ne 1 ]; then
-            exit 2
-          fi
+            if [ "$(pamixer --default-source --get-mute)" = "true" ]; then
+              pamixer --default-source --unmute
+              notify-send -t 1500 "Microphone" "Unmuted"
+            else
+              pamixer --default-source --mute
+              notify-send -u critical -t 1500 "Microphone" "Muted"
+            fi
+          '';
+        }
+      )
+      (
+        writeShellApplication {
+          name = "toggle-special-workspace";
+          runtimeInputs = with pkgs; [hyprland jq specialWorkspaceMonitor];
+          text = ''
+            set -eu
 
-          ws="$1"
-          monitor="$(special-workspace-monitor)"
-          current_monitor="$(hyprctl monitors -j | jq -r '.[] | select(.focused == true) | .name')"
+            if [ "$#" -ne 1 ]; then
+              exit 2
+            fi
 
-          if [ "''${current_monitor:-}" != "$monitor" ]; then
-            hyprctl dispatch "hl.dsp.focus({ monitor = \"$monitor\" })"
-          fi
-          hyprctl dispatch "hl.dsp.workspace.move({ workspace = \"special:$ws\", monitor = \"$monitor\" })" >/dev/null 2>&1 || true
-          hyprctl dispatch "hl.dsp.workspace.toggle_special(\"$ws\")"
-          hyprctl dispatch "hl.dsp.workspace.move({ workspace = \"special:$ws\", monitor = \"$monitor\" })" >/dev/null 2>&1 || true
-        '';
-      }
-    )
-    (
-      writeShellApplication {
-        name = "move-special-workspace";
-        runtimeInputs = with pkgs; [hyprland specialWorkspaceMonitor];
-        text = ''
-          set -eu
+            ws="$1"
+            monitor="$(special-workspace-monitor)"
+            current_monitor="$(hyprctl monitors -j | jq -r '.[] | select(.focused == true) | .name')"
 
-          if [ "$#" -ne 1 ]; then
-            exit 2
-          fi
+            if [ "''${current_monitor:-}" != "$monitor" ]; then
+              hyprctl dispatch "hl.dsp.focus({ monitor = \"$monitor\" })"
+            fi
+            hyprctl dispatch "hl.dsp.workspace.move({ workspace = \"special:$ws\", monitor = \"$monitor\" })" >/dev/null 2>&1 || true
+            hyprctl dispatch "hl.dsp.workspace.toggle_special(\"$ws\")"
+            hyprctl dispatch "hl.dsp.workspace.move({ workspace = \"special:$ws\", monitor = \"$monitor\" })" >/dev/null 2>&1 || true
+          '';
+        }
+      )
+      (
+        writeShellApplication {
+          name = "move-special-workspace";
+          runtimeInputs = with pkgs; [hyprland specialWorkspaceMonitor];
+          text = ''
+            set -eu
 
-          ws="$1"
-          monitor="$(special-workspace-monitor)"
-          hyprctl dispatch "hl.dsp.window.move({ workspace = \"special:$ws\", follow = false })"
-          hyprctl dispatch "hl.dsp.workspace.move({ workspace = \"special:$ws\", monitor = \"$monitor\" })" >/dev/null 2>&1 || true
-        '';
-      }
-    )
-    (
-      writeShellApplication {
-        name = "toggle-obs-special";
-        runtimeInputs = with pkgs; [hyprland jq specialWorkspaceMonitor];
-        text = ''
-          set -eu
+            if [ "$#" -ne 1 ]; then
+              exit 2
+            fi
 
-          monitor="$(special-workspace-monitor)"
-          current_monitor="$(hyprctl monitors -j | jq -r '.[] | select(.focused == true) | .name')"
-          if [ "''${current_monitor:-}" != "$monitor" ]; then
-            hyprctl dispatch "hl.dsp.focus({ monitor = \"$monitor\" })"
-          fi
+            ws="$1"
+            monitor="$(special-workspace-monitor)"
+            hyprctl dispatch "hl.dsp.window.move({ workspace = \"special:$ws\", follow = false })"
+            hyprctl dispatch "hl.dsp.workspace.move({ workspace = \"special:$ws\", monitor = \"$monitor\" })" >/dev/null 2>&1 || true
+          '';
+        }
+      )
+      (
+        writeShellApplication {
+          name = "toggle-obs-special";
+          runtimeInputs = with pkgs; [hyprland jq specialWorkspaceMonitor];
+          text = ''
+            set -eu
 
-          if hyprctl clients -j | jq -e 'any(.[]; (.class | ascii_downcase) == "obs" or .class == "com.obsproject.Studio")' >/dev/null; then
-            hyprctl clients -j | jq -r '.[] | select((.class | ascii_downcase) == "obs" or .class == "com.obsproject.Studio") | .address' | while read -r addr; do
-              [ -n "$addr" ] || continue
-              hyprctl dispatch "hl.dsp.window.move({ workspace = \"special:obs\", follow = false, window = \"address:$addr\" })" >/dev/null 2>&1 || true
-            done
-            hyprctl dispatch "hl.dsp.workspace.move({ workspace = \"special:obs\", monitor = \"$monitor\" })" >/dev/null 2>&1 || true
-            hyprctl dispatch "hl.dsp.workspace.toggle_special(\"obs\")"
-            hyprctl dispatch "hl.dsp.workspace.move({ workspace = \"special:obs\", monitor = \"$monitor\" })" >/dev/null 2>&1 || true
-          else
-            hyprctl dispatch "hl.dsp.workspace.move({ workspace = \"special:obs\", monitor = \"$monitor\" })" >/dev/null 2>&1 || true
-            hyprctl dispatch "hl.dsp.workspace.toggle_special(\"obs\")"
-            hyprctl dispatch "hl.dsp.workspace.move({ workspace = \"special:obs\", monitor = \"$monitor\" })" >/dev/null 2>&1 || true
-            hyprctl dispatch 'hl.dsp.exec_cmd("obs")'
-          fi
+            monitor="$(special-workspace-monitor)"
+            current_monitor="$(hyprctl monitors -j | jq -r '.[] | select(.focused == true) | .name')"
+            if [ "''${current_monitor:-}" != "$monitor" ]; then
+              hyprctl dispatch "hl.dsp.focus({ monitor = \"$monitor\" })"
+            fi
 
-        '';
-      }
-    )
-  ];
+            if hyprctl clients -j | jq -e 'any(.[]; (.class | ascii_downcase) == "obs" or .class == "com.obsproject.Studio")' >/dev/null; then
+              hyprctl clients -j | jq -r '.[] | select((.class | ascii_downcase) == "obs" or .class == "com.obsproject.Studio") | .address' | while read -r addr; do
+                [ -n "$addr" ] || continue
+                hyprctl dispatch "hl.dsp.window.move({ workspace = \"special:obs\", follow = false, window = \"address:$addr\" })" >/dev/null 2>&1 || true
+              done
+              hyprctl dispatch "hl.dsp.workspace.move({ workspace = \"special:obs\", monitor = \"$monitor\" })" >/dev/null 2>&1 || true
+              hyprctl dispatch "hl.dsp.workspace.toggle_special(\"obs\")"
+              hyprctl dispatch "hl.dsp.workspace.move({ workspace = \"special:obs\", monitor = \"$monitor\" })" >/dev/null 2>&1 || true
+            else
+              hyprctl dispatch "hl.dsp.workspace.move({ workspace = \"special:obs\", monitor = \"$monitor\" })" >/dev/null 2>&1 || true
+              hyprctl dispatch "hl.dsp.workspace.toggle_special(\"obs\")"
+              hyprctl dispatch "hl.dsp.workspace.move({ workspace = \"special:obs\", monitor = \"$monitor\" })" >/dev/null 2>&1 || true
+              hyprctl dispatch 'hl.dsp.exec_cmd("obs")'
+            fi
+
+          '';
+        }
+      )
+    ];
 
   wayland.windowManager.hyprland = {
     enable = true;
@@ -474,17 +476,7 @@ in {
       latitude = "52";
       longitude = "21";
       temperature = {
-        # The dell panel is too dim even at full backlight, and 3000 K takes away
-        # roughly half of the white luminance. 5500 K still cuts some blue light but
-        # keeps close to 90%.
-        day =
-          if hostName == "dell"
-          then 6500
-          else 6200;
-        night =
-          if hostName == "dell"
-          then 5500
-          else 3000;
+        inherit (fleet.nightLight) day night;
       };
       systemdTarget = "graphical-session.target";
     };
@@ -549,15 +541,15 @@ in {
   stylix.targets.hyprlock.enable = false;
   systemd.user = {
     services = {
-      hyprland-dp2-fix = {
+      ensure-side-monitor = lib.mkIf (side != null) {
         Unit = {
-          Description = "Re-assert DP-2 monitor mode on login.";
+          Description = "Re-assert the side monitor mode on login.";
           After = ["graphical-session.target"];
           PartOf = ["graphical-session.target"];
         };
         Service = {
           Type = "oneshot";
-          ExecStart = lib.getExe ensureDp2Monitor;
+          ExecStart = lib.getExe ensureSideMonitor;
         };
         Install = {
           WantedBy = ["graphical-session.target"];
