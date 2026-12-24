@@ -19,10 +19,8 @@ in {
   # is that a host which only received changes must not push them back, or every
   # machine in the fleet would re-push the same commits at each other.
   #
-  # Imported by both hosts on purpose. `system/` is otherwise the desktop stack
-  # and lenovo does not use it, but this file is a leaf module with no wayland or
-  # core dependencies, and one copy of the logic is worth more than the tidiness
-  # of the directory split.
+  # Also imported by lenovo, which otherwise does not use `system/`: this module
+  # has no wayland or core dependencies.
   # ===========================================================================
   options.fleet.autoRebuild = {
     enable = lib.mkEnableOption "daily unattended git pull, rebuild, switch and conditional push";
@@ -92,7 +90,8 @@ in {
       default = false;
       description = ''
         Run `nix flake update` before the rebuild, and commit the new
-        flake.lock only if every host still evaluates and this host builds.
+        flake.lock only if every host still evaluates, this host builds and all
+        flake checks pass. Files the new formatter changes go into the same commit.
 
         Exactly one host should set this: the lock is shared, and the other
         hosts get it with their next pull or deploy. A failed update is reverted and

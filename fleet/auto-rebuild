@@ -17,7 +17,7 @@
 # Lint failures warn instead of aborting. A host that refuses to update because
 # a cosmetically unformatted file landed on main is a worse outcome than a
 # slightly untidy repo, and a broken configuration is refused by the evaluator
-# anyway.
+# anyway. A flake.lock update is stricter: it is dropped when any check fails.
 #
 # Tunables, all environment variables so the systemd unit stays declarative:
 #   AUTO_REBUILD_PULL=0                     skip the pull, rebuild what is here
@@ -103,12 +103,8 @@ flake_ref() {
 
 # Fold in what other hosts pushed, so the push at the end is a fast-forward.
 #
-# This started life as a plain `git pull --ff-only`, which cannot do this job:
-# it is skipped when the tree is dirty, and it *fails* as soon as the local
-# branch has commits of its own, which is exactly the case that needs
-# publishing. On a fleet that shares one branch, every host with local work hit
-# that failure, and because this runs unattended nobody saw it: the push was
-# rejected and the work stayed on the host until a human noticed.
+# A plain `git pull --ff-only` cannot do this: it fails as soon as the local
+# branch has commits of its own, which is exactly the case that needs publishing.
 #
 # Called with a dirty tree the merge cannot run, so the caller skips it and the
 # push below handles the rejection instead.
@@ -155,11 +151,19 @@ pull_changes() {
   fi
 }
 
-# Refresh flake.lock, and keep it only if every host still evaluates and this
-# host's system builds. A broken upstream then costs one log line instead of a
+# Formats the repo with the formatter pinned in flake.lock, the one the check uses.
+format_tree() {
+  local arch formatter
+  arch="$(nix eval --raw --impure --expr builtins.currentSystem)" || return 1
+  formatter="$(nix build --no-link --print-out-paths "path:$repo#formatter.$arch")" || return 1
+  "$formatter/bin/alejandra" --quiet "$repo"
+}
+
+# Refresh flake.lock, and keep it only if every host still evaluates, this
+# host's system builds and the flake checks pass. A broken upstream then costs one log line instead of a
 # fleet that cannot rebuild.
 update_inputs() {
-  local hosts name
+  local hosts name changed
   if ! tree_clean; then
     log "working tree has local changes, not updating inputs"
     return 0
@@ -193,7 +197,24 @@ update_inputs() {
     return 0
   fi
 
-  git commit -q -m "chore(flake): update inputs (auto-rebuild on ${host})" -- flake.lock
+
+  # A new alejandra can want a different style, and a red check blocks
+  # `rebuild` on every host. The build above is long, so look again for edits
+  # made meanwhile.
+  if [[ "$(git status --porcelain)" != " M flake.lock" ]]; then
+    log "$repo gained edits during the update; reverting the new lock"
+    git checkout -- flake.lock
+    return 0
+  fi
+  format_tree || log "WARNING: could not format with the new lock"
+  mapfile -t changed < <(git diff --name-only)
+  if ! nix flake check "path:$repo"; then
+    log "WARNING: flake checks fail with the new lock; reverting it"
+    git checkout -- "${changed[@]}"
+    return 0
+  fi
+
+  git commit -q -m "chore(flake): update inputs (auto-rebuild on ${host})" -- "${changed[@]}"
   log "updated flake inputs as $(git rev-parse --short HEAD)"
 }
 

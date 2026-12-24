@@ -6,7 +6,7 @@ One NixOS flake for the whole fleet:
 | --- | --- | --- | --- |
 | PC | `grajpap` | unstable | desktop + `fleet.heavy` (games, Android Studio, backups) |
 | Dell laptop | `dell` | unstable | same desktop, minus heavy, battery first |
-| Lenovo laptop | `lenovo` | 25.11 stable | headless server: Bespotted, Nextcloud |
+| Lenovo laptop | `lenovo` | 26.11 stable | headless server: Bespotted, Nextcloud |
 
 Device notes live in `fleet/`, start at `fleet/INVENTORY.md`.
 
@@ -36,8 +36,8 @@ if a critical unit (`tailscaled`, `sshd`, plus `caddy` on lenovo) is down after
 a live switch.
 Only commits made on that host are pushed.
 
-grajpap owns `flake.lock`: it keeps a new lock only if every host evaluates and
-grajpap builds, then pushes it; lenovo gets it with the next manual deploy. While you are
+grajpap owns `flake.lock`: it keeps a new lock only if every host evaluates,
+grajpap builds and all checks pass, then pushes it (reformatted if alejandra changed); lenovo gets it with the next manual deploy. While you are
 logged in, the update lands at the next reboot, and an uncommitted edit in
 `/etc/nixos` skips that day.
 
