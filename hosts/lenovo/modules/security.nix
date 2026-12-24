@@ -40,7 +40,6 @@
   security.sudo = {
     wheelNeedsPassword = false;
     extraConfig = ''
-      Defaults log_output
       Defaults logfile=/var/log/sudo.log
       Defaults timestamp_timeout=15
     '';
