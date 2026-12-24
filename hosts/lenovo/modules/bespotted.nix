@@ -408,6 +408,7 @@ in {
           serviceConfig =
             {
               Type = "oneshot";
+              User = "root"; # sets HOME, restic fails without a cache directory
               ExecStart = "${backupRun}/bin/bespotted-backup";
               ExecStopPost = "${pkgs.coreutils}/bin/rm -f ${stageDir}/bespotted.dump";
             }

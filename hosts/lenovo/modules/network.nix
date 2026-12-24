@@ -63,7 +63,7 @@
   # needs read (755). Same upload folder as desktop agents use fleetwide.
   # ---------------------------------------------------------------------------
   systemd.tmpfiles.rules = [
-    "d /var/lib/html-plans 0755 grajpap grajpap"
+    "d /var/lib/html-plans 0755 grajpap users"
   ];
 
   # ---------------------------------------------------------------------------
