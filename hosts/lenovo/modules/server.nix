@@ -8,6 +8,10 @@ _: {
   # ===========================================================================
 
   services = {
+    # The default, dbus-broker, cannot replace a running dbus: a live switch is
+    # refused. Drop this line together with a planned reboot.
+    dbus.implementation = "dbus";
+
     # GUI stack: off
     xserver.enable = false;
     displayManager.gdm.enable = false;
@@ -20,30 +24,22 @@ _: {
     # ---------------------------------------------------------------------------
     # journald
     #
-    # Docker's log driver was json-file, so container output was capped; the
-    # journal itself had no cap at all and was already ~300MB after ten hours.
-    # Bounded now, and retention-bounded so the disk cannot creep upward forever.
+    # Bounded in size and age, so the journal cannot fill the disk.
     # ---------------------------------------------------------------------------
-    # The NixOS options are services.journald.{storage,rateLimitInterval,
-    # rateLimitBurst,forwardToSyslog}; size and retention caps go through
-    # extraConfig, which is appended to journald.conf verbatim.
-    journald = {
-      storage = "persistent";
-      forwardToSyslog = false; # otherwise every message is stored twice
+    journald.settings.Journal = {
+      Storage = "persistent";
+      ForwardToSyslog = false; # otherwise every message is stored twice
 
       # Tighter than the 10000/30s default. A log-spamming service should be
       # throttled, not allowed to write gigabytes between collections.
-      rateLimitInterval = "30s";
-      rateLimitBurst = 2000;
+      RateLimitIntervalSec = "30s";
+      RateLimitBurst = 2000;
 
-      extraConfig = ''
-        # Without these, SystemMaxUse defaults to 10% of the filesystem capped at
-        # 4GB. The journal was already ~300MB after ten hours.
-        SystemMaxUse=2G
-        SystemKeepFree=10G
-        SystemMaxFileSize=128M
-        MaxRetentionSec=30day
-      '';
+      # Without a cap, SystemMaxUse defaults to 10% of the filesystem, up to 4 GB.
+      SystemMaxUse = "2G";
+      SystemKeepFree = "10G";
+      SystemMaxFileSize = "128M";
+      MaxRetentionSec = "30day";
     };
   };
 
@@ -73,9 +69,7 @@ _: {
   # NixOS enables this by default with an 80% memory-pressure limit on
   # system.slice, user.slice and -.slice. On a 4-core box that also runs gradle
   # daemons and tsc, the defaults are tight enough to kill the wrong process.
-  # Loosened globally, and the real protection is per-service memory caps
-  # (see modules/homenest.nix) which reap the guilty cgroup instead of a
-  # bystander.
+  # Loosened globally; the production containers have their own memory limits.
   # ---------------------------------------------------------------------------
   systemd = {
     oomd = {

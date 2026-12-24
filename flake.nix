@@ -2,7 +2,7 @@
   description = "fleet: grajpap + lenovo + dell";
   inputs = {
     nixpkgs.url = "github:nixos/nixpkgs/nixos-unstable";
-    nixpkgs-stable.url = "github:nixos/nixpkgs/nixos-25.11";
+    nixpkgs-stable.url = "github:nixos/nixpkgs/nixos-26.11";
     stylix = {
       url = "github:danth/stylix";
       inputs.nixpkgs.follows = "nixpkgs";
@@ -55,9 +55,9 @@
       # grajpap: desktop + heavy extras + dual-boot Windows.
       grajpap = mkHost ./hosts/grajpap;
       # dell: same desktop as grajpap minus fleet.heavy, battery-first,
-      # single-boot. (hardware-configuration.nix arrives with the machine.)
+      # single-boot.
       dell = mkHost ./hosts/dell;
-      # lenovo: headless server, pinned to 25.11 stable.
+      # lenovo: headless server, pinned to 26.11 stable.
       lenovo = nixpkgs-stable.lib.nixosSystem {
         specialArgs = {
           inherit inputs;

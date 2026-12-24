@@ -11,8 +11,7 @@
   # Tailscale: the primary way this box is reached.
   #
   # `client` mode only -- this host consumes an exit node, it does not route for
-  # the tailnet. Source from the rolling channel; 25.11 ships a version old
-  # enough to miss current client behaviour.
+  # the tailnet. The package comes from unstable, like on the desktops.
   # ---------------------------------------------------------------------------
   services = {
     tailscale = {
@@ -28,18 +27,17 @@
       enable = true;
       nssmdns4 = true;
       openFirewall = false; # UDP 5353 is allowed explicitly below
-      publish = {
-        enable = true;
-        addresses = true;
-        workstation = true;
+      settings.publish = {
+        disable-publishing = false;
+        publish-addresses = true;
+        publish-workstation = true;
       };
     };
 
     # ---------------------------------------------------------------------------
     # Caddy
     #
-    # Plain HTTP by design: on the LAN there is no name to get
-    # a certificate for, and on the tailnet tailscale-serve above terminates TLS.
+    # Plain HTTP by design: tailscale-serve below terminates TLS.
     # ---------------------------------------------------------------------------
     caddy = {
       enable = true;
@@ -60,7 +58,7 @@
   # ---------------------------------------------------------------------------
   # HTML plan uploads: scp targets land in /var/lib/html-plans and are served
   # under https://lenovo.tail138448.ts.net/plans/<name>.html through the
-  # catch-all vhost above (handle beats the reverse_proxy in directive order).
+  # catch-all vhost above.
   # Owned by grajpap so `scp lenovo-user-ts:...` writes directly; caddy only
   # needs read (755). Same upload folder as desktop agents use fleetwide.
   # ---------------------------------------------------------------------------
@@ -113,22 +111,11 @@
   #
   # Reachability, in full:
   #   tailscale0  trusted -- every port, by design (it is the admin path)
-  #   LAN         TCP 22 (key-only) and TCP 80 (Caddy -> HomeNest)
+  #   LAN         TCP 22 (key-only)
   #   everything else on the LAN is refused and logged
   #
-  # Two changes from before:
-  #
-  #  1. Port 80 was never in allowedTCPPorts, so all three Caddy vhosts were
-  #     unreachable from the LAN. The comments claimed otherwise. Now open.
-  #
-  #  2. `docker0` was in trustedInterfaces, which accepted *all* traffic from
-  #     every container: any container could bind any port and reach the home
-  #     network. Removed. Containers reach the internet and the LAN through
-  #     Docker's own FORWARD policy; to reach the *host* they need a port
-  #     published here explicitly.
-  #
-  # Port 3001 is deliberately *not* opened. Caddy is the only way in, so TLS
-  # termination and logging stay in one place.
+  # docker0 is not trusted: a container that must reach the *host* needs a port
+  # opened here explicitly. Caddy is reached through tailscale-serve above.
   # ---------------------------------------------------------------------------
   networking.firewall = {
     enable = true;
@@ -138,7 +125,6 @@
     # rule (chain nixos-fw-log-refuse); there is no option to turn that on.
     allowedTCPPorts = [
       22 # SSH, key-only
-      80 # Caddy -> HomeNest
     ];
     allowedUDPPorts = [
       5353 # mDNS

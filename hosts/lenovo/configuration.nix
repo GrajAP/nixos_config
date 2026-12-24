@@ -17,7 +17,6 @@
     ./modules/dns.nix # systemd-resolved, public upstreams, Tailscale for ts.net only
     ./modules/wifi.nix # BCM43142 driver + PWr eduroam profile
     ./modules/docker.nix # container engine
-    ./modules/homenest.nix # HomeNest app, disabled below
     ./modules/bespotted.nix # Bespotted API, database, moderation guard, tunnel
     ./modules/nextcloud.nix # calendar, tasks, notes
     ./modules/backup.nix # restic + sqlite-safe snapshotting
@@ -37,14 +36,7 @@
     ../../apps/t3-gate/modules/nixos.nix
   ];
 
-  # Off since 2026-12-16, unused since 2026-10-22. The data stays in
-  # /opt/homenest/data and in the nightly restic backup (modules/backup.nix).
-  services.homenest.enable = false;
-
-  # The repo the root rebuild reads must not be writable by the account agents run
-  # as. @wheel alone would lock that account out of the nix daemon.
-  systemd.tmpfiles.rules = ["Z /etc/nixos - fleetadmin users - -"];
-  nix.settings.allowed-users = ["@wheel" "grajpap"];
+  nix.settings.allowed-users = ["@wheel"];
 
   services.bespotted = {
     enable = true;
@@ -57,10 +49,9 @@
     admin.tailnetHttps = "100.110.204.8:8444";
   };
 
-  # Drop PTI, retpolines, IBPB, RDT and friends (boot.nix adds mitigations=off).
-  # Accepted trade-off: this box exposes nothing but Tailscale and key-only SSH,
-  # so the speculative-execution attack surface is close to empty, while on this
-  # Haswell the mitigations cost real watts and clock. Needs a reboot to apply.
+  # Boot with mitigations=off to save watts and clock on this Haswell. The cost:
+  # code that runs here, containers included, can read other processes' memory
+  # through CPU bugs, on a box with public services. Needs a reboot to apply.
   power.cpuMitigations = false;
 
   # No home-manager here, so home/agents never gets deployed. Same skills, same
@@ -92,9 +83,8 @@
     mode = "switch";
     # Not pulled here: grajpap holds a GitHub token, so a pull at night would turn
     # any push to main into root on this box. Deploy with:
-    #   ssh lenovo-admin-ts 'git -C /etc/nixos pull --ff-only && nrb'
+    #   ssh lenovo-user-ts 'cd /etc/nixos && git pull --ff-only && sudo nixos-rebuild switch --flake path:/etc/nixos#lenovo'
     pull = false;
-    user = "fleetadmin";
     # This box is the tailnet's only always-on path to the others. If tailscaled
     # is not back after a switch, the run rolls the switch back by itself.
     criticalUnits = [

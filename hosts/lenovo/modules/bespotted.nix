@@ -146,8 +146,7 @@
     set -a
     . ${offsiteEnvFile}
     set +a
-    # Drops only locks whose process is gone. One left on 2026-12-16 stopped every
-    # prune for a week.
+    # Drops only locks whose process is gone. A leftover one blocks every prune.
     ${lib.getExe pkgs.restic} -r ${lib.escapeShellArg config.backup.resticRepository} unlock --no-cache
     ${lib.getExe pkgs.restic} -r ${lib.escapeShellArg config.backup.resticRepository} ${bespottedForget}
     ${lib.getExe pkgs.rclone} copy ${lib.escapeShellArg config.backup.resticRepository} \
@@ -197,7 +196,7 @@
   alertOnFailure = name: ["server-alert@${name}.service"];
 
   # A nightly job that needs the network runs once a day, so one bad minute
-  # (the router reconnecting, a DNS outage) used to cost the whole day's copy.
+  # (the router reconnecting, a DNS outage) would cost the whole day's copy.
   # Three more tries, 20 minutes apart, then it stays failed until the next
   # night. Every failed try still alerts.
   retryLater = {
@@ -299,7 +298,7 @@ in {
         description = ''
           Where `tailscale serve` publishes this host's own `*.ts.net` HTTPS
           site. Production Clerk refuses an origin with a port, so the panel
-          needs 443, which that site used to hold. nginx now owns 443, reads the
+          needs 443. nginx owns 443, reads the
           TLS server name without decrypting and passes every name but the
           panel's on to this address, so the `*.ts.net` URLs stay as they were.
         '';
@@ -396,7 +395,7 @@ in {
           description = "restic backup of the Bespotted database, uploads and secrets";
           after = [
             "bespotted-production.service"
-            "homenest-backup-env.service"
+            "restic-repository.service"
           ];
           requires = ["bespotted-production.service"];
           onFailure = alertOnFailure "bespotted-backup";

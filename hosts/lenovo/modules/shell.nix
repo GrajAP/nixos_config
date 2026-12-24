@@ -12,8 +12,7 @@
       histFile = "$HOME/.zsh_history";
 
       setOptions = [
-        # Timestamped history. On a server, knowing when something was run is worth
-        # more than the bytes: the old NO_EXTENDED_HISTORY setting threw that away.
+        # Timestamped history: on a server it matters when something was run.
         "EXTENDED_HISTORY"
         "INC_APPEND_HISTORY" # live append across windows, no lost entries
         "HIST_EXPIRE_DUPS_FIRST"
@@ -55,8 +54,6 @@
         untar = "tar -xvf";
         untargz = "tar -xzf";
 
-        # `fetch` is a real command in several toolchains. Aliasing it to
-        # fastfetch is a footgun that has bitten people before, so it is gone.
         uuid = "cat /proc/sys/kernel/random/uuid";
 
         cd = "z";
@@ -80,7 +77,7 @@
 
         # --- server shortcuts ---
         alert = "sudo tail -f /var/log/server-alert.log";
-        bklog = "sudo journalctl -u homenest-backup -n 50 --no-pager";
+        bklog = "sudo journalctl -u nextcloud-backup -u bespotted-backup -u restic-prune -n 50 --no-pager";
         smart = "sudo smartctl -a /dev/sda";
         dfc = "df -hT -x tmpfs -x devtmpfs";
 
@@ -142,9 +139,7 @@
         lua.symbol = "[](blue) ";
         python.symbol = "[](blue) ";
 
-        # Named palette for `format` strings to reference. The old config set
-        # `palette = "base16"`, which is not a starship setting at all and was
-        # silently ignored; this keeps the same colours under a real name.
+        # Named palette for `format` strings to reference.
         palettes.catppuccin_mocha = {
           base00 = "#1e1e2e";
           base01 = "#181825";

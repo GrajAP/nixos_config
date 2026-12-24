@@ -8,11 +8,7 @@
   # the root of its store path, so "${x}/bin/name" would not resolve.
   # Reclaim at 80%, warn only if still at 85% or more afterwards.
   #
-  # Notifying alone is not enough on a headless box: the 2026-10-11 audit found
-  # / at 92% with only 18G free, and the nightly Nix GC that should have been
-  # reclaiming that space had been failing for days. Acting at 92% left a
-  # 85-92% band where the alert fired every 4h and nothing was cleaned, so the
-  # reclaim now runs first and the alert means "reclaim was not enough".
+  # The reclaim runs first, so an alert means "reclaim was not enough".
   diskSpaceCheck = pkgs.writeShellScriptBin "disk-space-check" ''
     set -eu
     reclaim=80
@@ -108,10 +104,6 @@
 in {
   # ===========================================================================
   # MONITORING AND ALERTING
-  #
-  # Previously the box had no health monitoring of any kind. A failing disk, a
-  # full filesystem, a container crash-looping or a service that had been down
-  # for six hours were all invisible until somebody noticed.
   # ===========================================================================
 
   # ---------------------------------------------------------------------------
@@ -201,7 +193,6 @@ in {
           "sshd"
           "docker"
           "caddy"
-          "homenest-backup"
           "smartd"
         ]
         (name: {
@@ -231,8 +222,7 @@ in {
     # ---------------------------------------------------------------------------
     # smartd: disk health
     #
-    # Was not installed at all -- no smartd, and not even smartctl on PATH. One
-    # SSD carrying /, /nix/store, the container graph and the production database.
+    # One SSD carrying /, /nix/store, the container graph and the production database.
     # ---------------------------------------------------------------------------
     services.smartd = {
       enable = true;

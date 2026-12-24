@@ -18,8 +18,7 @@ in {
       dns = mkIf dnscrypt "none";
       wifi = {
         # EAP-TTLS (eduroam) rejects a randomized MAC address, so hosts that
-        # join campus wifi turn this off. fleet.wifiRandomMac is the switch;
-        # lenovo and dell set it false, the PC keeps the random default.
+        # join campus wifi set fleet.wifiRandomMac to false.
         macAddress =
           if config.fleet.wifiRandomMac
           then "random"
@@ -53,10 +52,9 @@ in {
     };
   };
 
-  # 2026-11-09: Docker had filled the root disk to 100%: 50G of build cache and
-  # 146 orphaned anonymous volumes (53G), left behind by the GitHub runner's
-  # postgres service containers. Cap the build cache, and sweep volumes no
-  # container references any more.
+  # The GitHub runners' service containers leave orphaned volumes and build cache
+  # behind, enough to fill the root disk. Cap the cache here; the volumes are
+  # swept by docker-prune-orphans below.
   virtualisation.docker = {
     enable = true;
     enableOnBoot = false;

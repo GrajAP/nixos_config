@@ -12,16 +12,13 @@
   virtualisation.docker = {
     enable = true;
 
-    # Dev work gets its own daemon. The system one runs production and only
-    # fleetadmin can reach it.
+    # Dev work gets its own daemon, so a careless prune cannot hit production.
+    # Production is reached with `sudo docker`.
     rootless = {
       enable = true;
       package = unstablePkgs.docker;
     };
 
-    # 25.11 ships 28.5.2, which nixpkgs flags as insecure; the old config
-    # silenced that with permittedInsecurePackages. Taking docker from the
-    # rolling channel instead removes the need for the exception entirely.
     package = unstablePkgs.docker;
 
     autoPrune = {

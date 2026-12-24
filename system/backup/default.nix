@@ -1,12 +1,6 @@
 # Backups for the PC.
 #
-# This used to cover three things: the Nextcloud database and datadir, a second
-# copy of the same on the SSD, and /mnt/Storage. Now it is /mnt/Storage plus the
-# home folders on SSD2.
-#
-# Nextcloud moved to lenovo (hosts/lenovo/modules/nextcloud.nix), which is
-# always on and now owns calendar, tasks and notes. There is nothing at
-# /var/lib/nextcloud here to back up, and the pg_dump dance went with it.
+# /mnt/Storage, the home folders on SSD2 and a mirror of lenovo's repository.
 #
 # The state directory and the repository path keep their old names on purpose.
 # The restic password that opens the existing repository lives in the state
@@ -50,9 +44,8 @@
 in {
   systemd = {
     # Second copy of lenovo's restic repository (Bespotted production and
-    # HomeNest), with its password, so a dead lenovo can be restored. A user unit
-    # because the SSH key for lenovo-admin-ts sits in gnome-keyring, unlocked at
-    # login. No --delete: a wiped repository on lenovo cannot propagate. restic
+    # Nextcloud), with its password, so a dead lenovo can be restored. A user unit
+    # because it uses the SSH config and key of grajpap. No --delete: a wiped repository on lenovo cannot propagate. restic
     # forget then drops old Bespotted snapshots here too, because the privacy
     # policy promises the same limit. --keep-within counts from the newest
     # snapshot, so a dead lenovo does not age out the last copies. Midday, away
@@ -70,7 +63,6 @@ in {
           pkgs.rsync
           pkgs.util-linux
         ];
-        environment.SSH_AUTH_SOCK = "%t/gcr/ssh";
         serviceConfig = {
           Type = "oneshot";
           UMask = "0077";
@@ -83,7 +75,7 @@ in {
             rsync -a --exclude locks/ \
               --rsync-path="sudo rsync" \
               -e "ssh -o BatchMode=yes -o ConnectTimeout=20" \
-              lenovo-admin-ts:/var/lib/restic/ ${lenovoMirror}/
+              lenovo-user-ts:/var/lib/restic/ ${lenovoMirror}/
             exec restic -r ${lenovoMirror}/homenest \
               --password-file ${lenovoMirror}/password \
               forget --tag bespotted --group-by "" --keep-within 30d --prune

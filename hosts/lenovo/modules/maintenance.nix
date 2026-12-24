@@ -10,11 +10,7 @@
       exit 0
     fi
 
-    # Only --delete-older-than. Nix 2.31 removed --max-free-space from
-    # nix-collect-garbage entirely, and passing it made this unit exit 1 every
-    # night ("error: unrecognised flag '--max-free-space'"), so /nix/store had
-    # not been collected since the migration. The free-space floor is a nix.conf
-    # concern, not a flag: modules/boot.nix sets `min-free = "10G"`.
+    # The free-space floor is a nix.conf setting: min-free in modules/boot.nix.
     ${pkgs.nix}/bin/nix-collect-garbage --delete-older-than 14d
   '';
 
@@ -84,8 +80,8 @@
           # No --force: `git worktree remove` refuses a tree with modified or
           # untracked files, which is exactly the guarantee we want here.
           # Uncommitted work is never deleted by this job.
-          # This runs as root and the repos belong to grajpap, so without
-          # safe.directory every git call failed and nothing was ever pruned.
+          # This runs as root and the repos belong to grajpap, so every git call
+          # needs safe.directory.
           main=$(git -c safe.directory='*' -C "$wt" rev-parse --path-format=absolute --git-common-dir 2>/dev/null || true)
           if [ -z "$main" ]; then
             echo "agent-scratch-prune: not a git worktree, keeping $wt"
@@ -118,13 +114,6 @@ in {
   # ROUTINE MAINTENANCE
   # ===========================================================================
 
-  # ---------------------------------------------------------------------------
-  # Nix store garbage collection
-  #
-  # Nix's own auto-GC is keyed on the machine being idle, which a 24/7 server
-  # never is, so /nix/store only ever grows here. A timer does the work
-  # instead, keeping two weeks of history for manual rollback.
-  # ---------------------------------------------------------------------------
   systemd = {
     # ---------------------------------------------------------------------------
     # Nix store garbage collection

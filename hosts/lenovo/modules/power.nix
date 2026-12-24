@@ -7,9 +7,7 @@
 
   # Args: closed|off and open|on.
   #
-  # Saving the exact level matters: this panel reports max_brightness 937, and
-  # the previous handler wrote a hardcoded 200 on lid-open, which left the
-  # screen at ~21% every time. bl_power is also gated, because that is what
+  # Saves the exact level on close and restores it on open. bl_power is also gated, because that is what
   # actually cuts the backlight on i915: 0 is on, 4 is off.
   # writeShellScriptBin, not writeShellScript: the latter puts the script at
   # the root of its store path, so "${x}/bin/name" would not resolve.
@@ -57,15 +55,9 @@ in {
   # ---------------------------------------------------------------------------
   # CPU mitigations: THE security/perf trade-off on this box.
   #
-  # A stock 25.11 kernel runs PTI, retpolines, IBPB, RDT and friends on this
-  # Haswell. That is a measurable power draw and part of why the clock sags
-  # under sustained load. This machine exposes nothing but Tailscale and
-  # key-only SSH, so the speculative-execution attack surface is close to empty.
-  #
-  # It is left ON by default. Flip to false only if you accept the regression:
-  # an attacker who can already run code here gains a class of exploit that
-  # patching would otherwise close. Requires a reboot to take effect, because
-  # mitigations are fixed at boot.
+  # The kernel's defences against Spectre, Meltdown and friends cost power and
+  # clock on this Haswell. On by default; hosts/lenovo/configuration.nix turns
+  # them off and says what that costs.
   # ---------------------------------------------------------------------------
   options.power.cpuMitigations = lib.mkOption {
     type = lib.types.bool;
@@ -107,12 +99,8 @@ in {
       # ---------------------------------------------------------------------------
       # TLP
       #
-      # TLP is now the only power daemon. `powerManagement.powertop` used to be
-      # enabled alongside it, which runs `powertop --auto-tune` a few seconds
-      # *after* TLP on every boot and silently overwrites TLP's AC profile --
-      # including PCIE_ASPM_ON_AC, which was observably stuck at `default` instead
-      # of the `powersupersave` the config asked for. The two tools are mutually
-      # exclusive by design; TLP wins because it distinguishes AC from battery.
+      # The only power daemon. powertop --auto-tune would overwrite its AC profile
+      # after every boot, so powerManagement.powertop stays off.
       # ---------------------------------------------------------------------------
       tlp = {
         enable = true;
@@ -129,7 +117,6 @@ in {
           CPU_ENERGY_PERF_POLICY_ON_AC = "balance_power";
           PLATFORM_PROFILE_ON_AC = "balanced";
 
-          # Now actually effective, because powertop no longer runs after TLP.
           PCIE_ASPM_ON_AC = "powersupersave";
           RUNTIME_PM_ON_AC = "on";
           SATA_LINKPWR_ON_AC = "med_power";

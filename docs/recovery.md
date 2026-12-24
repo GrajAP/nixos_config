@@ -12,13 +12,13 @@ data this runbook protects, and where it now lives.
   notes are files under `data/grajpap/files`.
 - Backup: `nextcloud-backup.service` in `hosts/lenovo/modules/backup.nix`, every
   night at 03:50 (up to 10 min random delay). It turns maintenance mode on,
-  writes a `pg_dump` to `/var/lib/homenest-backup/nextcloud.sql`, runs restic on
+  writes a `pg_dump` to `/var/lib/backup-stage/nextcloud.sql`, runs restic on
   `/var/lib/nextcloud` plus that dump, then turns maintenance mode off. Previews
-  (`data/appdata_*/preview`) are skipped, Nextcloud regenerates them. Same
-  repository and password as HomeNest, snapshots are tagged `nextcloud`, a
+  (`data/appdata_*/preview`) are skipped, Nextcloud regenerates them. Snapshots
+  are tagged `nextcloud` in the repository shared with Bespotted, a
   failure alerts through `server-alert@nextcloud-backup`.
-- RPO: 24 hours. RTO: about 10 minutes. The repository is on the same disk, so
-  this covers mistakes and bad deploys, not disk failure.
+- RPO: 24 hours. RTO: about 10 minutes. The PC mirrors the repository daily to
+  `/mnt/SSD2/backups/lenovo-restic`, and `bespotted-offsite` copies it to R2.
 - Restore:
 
   ```sh
@@ -34,7 +34,7 @@ data this runbook protects, and where it now lives.
   sudo -u postgres dropdb --force nextcloud
   sudo -u postgres createdb -O nextcloud nextcloud
   sudo -u postgres psql -d nextcloud -v ON_ERROR_STOP=1 \
-    -f /tmp/nc/var/lib/homenest-backup/nextcloud.sql
+    -f /tmp/nc/var/lib/backup-stage/nextcloud.sql
 
   sudo systemctl restart redis-nextcloud.service
   sudo systemctl start phpfpm-nextcloud.service nextcloud-notify_push.service nextcloud-cron.timer
@@ -43,18 +43,19 @@ data this runbook protects, and where it now lives.
   sudo rm -rf /tmp/nc
   ```
 
+  Snapshots older than 2026-12-25 hold the dump at
+  `var/lib/homenest-backup/nextcloud.sql` instead.
+
   `--delete` on `data/` drops the preview cache, which is expected.
   `config.php` holds the instance secret and password salt, restore it together
   with the database. `data-fingerprint` tells sync clients the server went back
   in time. The backed up `config.php` has maintenance mode on, so the
   `--off` step is required.
 
-### grajpap: /mnt/Storage only
+### grajpap: /mnt/Storage and SSD2
 
-The PC used to host Nextcloud. It does not any more, `system/sync` is gone and
-`system/desktop` is what replaced it. What is left on this host is the backup of
-`/mnt/Storage`, the 214 GiB external disk, which is grajpap's own data and has
-nothing to do with the Nextcloud move.
+`restic-backups-storage` in `system/backup/default.nix` covers `/mnt/Storage` and
+the home folders on `/mnt/SSD2`.
 
 - RPO: at most 24 hours. The job runs daily at 04:15 with a randomized delay.
 - Repository: `/mnt/HDD/Backups/restic/grajpap-nextcloud`. The name still says
@@ -64,7 +65,7 @@ nothing to do with the Nextcloud move.
   an offline password manager. A copy on the same host is not disaster recovery.
 - The state directory and repository are on the same disk as some of the data.
   That covers against accidental deletion and a bad deploy, not against disk
-  failure. An off-host repository is still missing on both hosts.
+  failure. This host has no off-host repository.
 
 ```sh
 systemctl start --no-block restic-backups-storage.service
@@ -74,9 +75,7 @@ systemctl start collect-system-health.service
 system-health | jq '.backup'
 ```
 
-There is no declared restore test any more. The quarterly one that validated
-the PostgreSQL dump went with the instance it was testing. Validate a restore
-by hand until a replacement exists:
+There is no automatic restore test. Validate a restore by hand:
 
 ```sh
 sudo restic -r /mnt/HDD/Backups/restic/grajpap-nextcloud snapshots

@@ -7,21 +7,15 @@
   # part of every rebuild's closure, and everything in it is on $PATH for every
   # service and every systemd unit.
   #
-  # Anything an operational script shells out to MUST stay in the system set,
-  # even if only grajpap ever runs it. The HomeNest auto-updater
-  # (/opt/homenest/scripts/auto-update.sh) is the specific case that matters
-  # here: it sets its own PATH to
-  #     /run/current-system/sw/bin:~/.nix-profile/bin:/usr/local/bin:/usr/bin:/bin
-  # and calls git, node and npm. Those are system packages for that reason, not
-  # because a human needs them at a root prompt.
+  # Anything a service or script shells out to MUST stay in the system set.
   # ===========================================================================
 
   environment.systemPackages = with pkgs; [
     # --- required by services and operational scripts -------------------
-    git # homenest auto-update.sh
+    git
     gitleaks # secret scanning in rebuild.sh
-    nodejs_22 # homenest.service ExecStart, auto-update.sh
-    sqlite # consistent database snapshot in the restic backup
+    nodejs_22 # agents and web builds
+    sqlite
     (python3.withPackages (ps: [ps.pillow])) # scripts, media creation, PIL rendering
     ffmpeg # video encoding, drawtext, overlays, audio filters
     librsvg # rsvg-convert for animated SVG media overlays

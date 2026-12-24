@@ -33,13 +33,10 @@ in {
   #
   # Two constraints shape this:
   #
-  # - programs.adb.enable is package-only on 25.11 and removed outright in
-  #   nixpkgs >= 26.05 (systemd 258 does uaccess there); lenovo is on stable and
-  #   the desktops on unstable, so the option cannot be set in a shared module.
-  #   Keep pkgs.android-tools here and drop the option.
-  # - uaccess ACLs only bind to a local seat session, so the lenovo (headless,
-  #   driven over SSH) path used to open the device with MODE="0666". Group
-  #   ownership on adbusers works the same from SSH and is not world-writable.
+  # - programs.adb.enable does not exist in nixpkgs >= 26.05, so the package is
+  #   installed directly.
+  # - uaccess ACLs only bind to a local seat session, which headless lenovo does
+  #   not have. Group ownership on adbusers works over SSH.
   # ===========================================================================
 
   environment.systemPackages = [

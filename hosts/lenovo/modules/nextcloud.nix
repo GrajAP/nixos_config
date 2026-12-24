@@ -13,31 +13,17 @@ in {
   # ===========================================================================
   # CALENDAR, TASKS AND NOTES
   #
-  # Moved off grajpap, where it shared a machine with a desktop that is
-  # expected to sleep. The phone could only sync while that machine was awake.
-  # This instance exists so the tailnet always has somewhere to sync to.
+  # Hosted here because this box is always on, so the phone can sync while the PC
+  # sleeps. Calendar, tasks and notes only, no file sync: the datadir is a few MB.
   #
-  # SCOPE: calendar, tasks and notes only. No file sync.
-  #
-  # The 214 GiB external mount at grajpap:/mnt/Storage stays where it is and is
-  # not part of this move. Nothing here stores user files, so the datadir is a
-  # few MB of DAV data rather than tens of GB.
-  #
-  # ---------------------------------------------------------------------------
-  # SQLite vs postgres
-  #
-  # Measured on grajpap: postgres is ~270 MiB RSS across two backends, out of
-  # ~6.2 GiB free here. Saving it was not worth losing notify_push (which
-  # requires redis) or the pg_dump path the old config already used. Postgres
-  # and redis it is, matching what is being replaced.
+  # Postgres and redis rather than SQLite: notify_push requires redis.
   #
   # ---------------------------------------------------------------------------
   # URL LAYOUT
   #
   # `tailscale serve` already owns https://lenovo.tail138448.ts.net/ for the
-  # whole hostname and forwards it to Caddy. `/` used to belong to HomeNest
-  # (disabled 2026-12-16), so Nextcloud lives under a /nextcloud prefix, and
-  # moving it now would change every client's URL.
+  # whole hostname and forwards it to Caddy. Nextcloud lives under a /nextcloud
+  # prefix; moving it would change every client's URL.
   #
   # Caddy's `handle_path` strips the prefix before proxying, so the backend
   # serves Nextcloud from `/` while `overwritewebroot` makes Nextcloud emit
@@ -59,8 +45,6 @@ in {
 
       config = {
         dbtype = "pgsql";
-        adminuser = "grajpap";
-        adminpassFile = "/var/lib/nextcloud/secrets/admin-pass";
       };
 
       settings = {
@@ -84,7 +68,6 @@ in {
 
       appstoreEnable = false;
 
-      # Only what was migrated. `contacts` stays off until it is actually wanted.
       extraApps = {
         inherit
           (nextcloudApps)
@@ -98,10 +81,7 @@ in {
         enable = true;
         nextcloudUrl = "https://${nextcloudHost}/nextcloud";
 
-        # 25.11 stable ships 1.3.0, whose config parser aborts with
-        # "invalid database configuration: no data directory" on a perfectly valid
-        # config.php. 1.4.1 (unstable) parses it. The Nextcloud module itself is
-        # still stable; only this daemon moves channel.
+        # Same channel as the Nextcloud package above.
         package = unstablePkgs.nextcloud-notify_push;
       };
     };
@@ -156,40 +136,6 @@ in {
 
   systemd = {
     services = {
-      # The generated admin password is local to this machine; it is not carried
-      # over from grajpap, where the same file held a different value.
-      nextcloud-admin-pass = {
-        before = ["nextcloud-setup.service"];
-        requiredBy = ["nextcloud-setup.service"];
-        serviceConfig = {
-          Type = "oneshot";
-          RemainAfterExit = true;
-          Restart = "on-failure";
-          RestartSec = "2min";
-        };
-        path = with pkgs; [
-          coreutils
-          openssl
-        ];
-        script = ''
-          # root:users, not nextcloud:nextcloud. The group exists so a desktop
-          # on the tailnet can pull nextcloud-quickshell-token-print out of
-          # this directory over ssh. Nothing changes for the admin password
-          # below, which stays 0400 and owner-only: the extra group bit on a
-          # directory only decides who may open the directory, and the file
-          # itself still refuses everyone else.
-          install -d -m 0750 -o root -g users /var/lib/nextcloud/secrets
-
-          if [ ! -s /var/lib/nextcloud/secrets/admin-pass ]; then
-            umask 077
-            openssl rand -base64 32 > /var/lib/nextcloud/secrets/admin-pass
-          fi
-
-          chown nextcloud:nextcloud /var/lib/nextcloud/secrets/admin-pass
-          chmod 0400 /var/lib/nextcloud/secrets/admin-pass
-        '';
-      };
-
       # notify_push talks to the loopback nginx, not to the public URL, so a DNS
       # or TLS problem cannot wedge it into a retry loop.
       nextcloud-notify_push = {
@@ -206,11 +152,7 @@ in {
       # Credentials for the desktop calendar widget
       #
       # home/rice/quickshell/scripts/calendar.sh reads an app password from
-      # ~/.config/quickshell/nextcloud-lenovo-app-password. Nothing used to
-      # write that file: the only service that minted a token lived in
-      # system/sync on grajpap, ran against the Nextcloud that used to be hosted
-      # there, and wrote it to a path without "-lenovo" in the name. So the
-      # widget on the PC had no password to read and rendered an empty calendar.
+      # ~/.config/quickshell/nextcloud-lenovo-app-password.
       #
       # occ is local-only, so the token has to be minted here and collected on
       # the desktop. From any desktop, with the fleet key already in place:
@@ -218,9 +160,6 @@ in {
       #   ssh lenovo-user sudo nextcloud-quickshell-token-print \
       #     > ~/.config/quickshell/nextcloud-lenovo-app-password
       #
-      # The wrapper is the supported way to read it: the token file is
-      # root-owned 0640, so a desktop pulls it through its own passwordless
-      # sudo rather than reading the file off the disk.
       # -----------------------------------------------------------------------
       nextcloud-quickshell-token = {
         description = "Mint the Nextcloud app password used by the desktop calendar widget";
