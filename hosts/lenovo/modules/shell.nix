@@ -20,8 +20,6 @@
         "HIST_IGNORE_SPACE"
         "HIST_REDUCE_BLANKS"
         "HIST_FCNTL_LOCK"
-        # Agents write `grep --include=*.ts` unquoted; zsh refused to run it.
-        "NO_NOMATCH"
       ];
 
       shellAliases = {
@@ -194,11 +192,12 @@
     direnv.enable = true;
   };
 
-  # An empty ~/.zshrc keeps zsh from running its interactive first-run wizard on
-  # every new shell. tmpfiles only creates it when missing and re-applies
-  # ownership and mode, so real content in that file is not truncated.
+  # Claude Code reads only ~/.zshrc, not /etc/zshrc. Agents write
+  # `grep --include=*.ts` unquoted and zsh refused to run it. The file also
+  # keeps zsh from running its first-run wizard. It is rewritten at every boot
+  # and switch.
   systemd.tmpfiles.rules = [
-    "f /home/grajpap/.zshrc 0644 grajpap users -"
+    "f+ /home/grajpap/.zshrc 0644 grajpap users - setopt NO_NOMATCH"
     "d /home/grajpap/.config/environment.d 0755 grajpap users -"
     "f+ /home/grajpap/.config/environment.d/50-rootless-docker.conf 0644 grajpap users - DOCKER_HOST=unix:///run/user/1000/docker.sock"
   ];
