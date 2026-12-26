@@ -10,7 +10,8 @@
     (builtins.attrNames (builtins.readDir local));
   # full-send and full-stop call file-pr, babysit-pr and sol-loop by name.
   # sol-loop is local (skills/sol-loop): there is no GPT Sol access here.
-  tstackNames = ["full-send" "full-stop" "file-pr" "babysit-pr"];
+  # catch-up calls leaving-pr-comments by name.
+  tstackNames = ["full-send" "full-stop" "file-pr" "babysit-pr" "catch-up" "leaving-pr-comments"];
 in {
   instructions = ./AGENTS.md;
 

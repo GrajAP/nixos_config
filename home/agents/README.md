@@ -21,7 +21,7 @@ Rules and skills for the AI agents I use: Claude Code, Codex, OpenCode and Gemin
 | `sol-loop` | a different model reviews the change until it's ok |
 | `unslop` | cleans up AI-looking code and text |
 
-`full-send`, `full-stop`, `file-pr` and `babysit-pr` are Theo's, from the `tstack` flake input. `sol-loop` is also his idea, but I don't have GPT Sol so I rewrote it.
+`full-send`, `full-stop`, `file-pr`, `babysit-pr`, `catch-up` and `leaving-pr-comments` are Theo's, from the `tstack` flake input. `sol-loop` is also his idea, but I don't have GPT Sol so I rewrote it.
 
 ## Where it goes
 
