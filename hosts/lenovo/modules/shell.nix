@@ -20,6 +20,8 @@
         "HIST_IGNORE_SPACE"
         "HIST_REDUCE_BLANKS"
         "HIST_FCNTL_LOCK"
+        # Agents write `grep --include=*.ts` unquoted; zsh refused to run it.
+        "NO_NOMATCH"
       ];
 
       shellAliases = {
