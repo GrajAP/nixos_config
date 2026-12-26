@@ -22,6 +22,7 @@ This applies in every project. If a project has its own `AGENTS.md` or `CLAUDE.m
 - If I ask for too much for one change, stop and tell me, we'll split it.
 - When I ask you to investigate, I want to know what the fix is, not get code. Come back when you're sure.
 - Found a simple fix halfway through? Tell me right away, don't finish the audit first.
+- Anything longer than a minute (build, tests, CI, a job over SSH) runs in the background. Never wait with `sleep` in the foreground.
 - The same fix failed twice: stop and tell me what you tried. No third version.
 - Other agents, reviews and READMEs can be wrong. Check the code before you act on them.
 - Parallel sub-agents: say at the start who edits which files, or they'll overwrite each other. Use them only for work that's really separate, not five agents on one thing.

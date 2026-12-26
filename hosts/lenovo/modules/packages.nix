@@ -51,6 +51,9 @@
     acpid
     powertop # manual diagnostics only; see modules/power.nix
     tree
+    file
+    unzip
+    psmisc # fuser, pstree
 
     # --- containers -----------------------------------------------------
     docker-compose
