@@ -99,6 +99,16 @@ in {
       '';
     };
 
+    updateTstack = lib.mkOption {
+      type = lib.types.bool;
+      default = false;
+      description = ''
+        Update only the `tstack` input (agent skills) before the rebuild and
+        publish the new flake.lock. For one always-on host, so the skills stay
+        current while the host with `updateInputs` is off.
+      '';
+    };
+
     criticalUnits = lib.mkOption {
       type = lib.types.listOf lib.types.str;
       default = [
@@ -191,6 +201,7 @@ in {
             "AUTO_REBUILD_MODE=${cfg.mode}"
             "AUTO_REBUILD_WHEN_USER_SESSION=${cfg.whenUserSessionActive}"
             "AUTO_REBUILD_UPDATE_INPUTS=${lib.boolToString cfg.updateInputs}"
+            "AUTO_REBUILD_UPDATE_TSTACK=${lib.boolToString cfg.updateTstack}"
             # Quoted, or systemd splits the list of units into separate (invalid)
             # environment assignments.
             "AUTO_REBUILD_CRITICAL_UNITS=\"${lib.concatStringsSep " " cfg.criticalUnits}\""

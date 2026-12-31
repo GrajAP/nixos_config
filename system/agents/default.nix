@@ -10,6 +10,7 @@
   cfg = config.fleet.agents;
 
   agents = import ../../home/agents/skills.nix {inherit lib inputs;};
+  claudeDefaults = import ../../home/agents/claude-defaults.nix {inherit pkgs;};
 
   # "<path under $HOME> <store path>", one per line. Store paths have no spaces.
   linkLines =
@@ -21,6 +22,7 @@
     runtimeInputs = [pkgs.coreutils];
     text = ''
       home=/home/${cfg.user}
+      declare -A skills=(${lib.concatMapStringsSep " " (name: "[${name}]=1") (builtins.attrNames agents.skills)})
 
       if [ ! -d "$home" ]; then
         echo "fleet-agent-skills: $home does not exist, nothing to link" >&2
@@ -48,6 +50,18 @@
       done <<'LINKS'
       ${lib.concatStringsSep "\n" linkLines}
       LINKS
+
+      # Links to skills that left the list. Only store links, never the user's own.
+      for dir in ${lib.concatStringsSep " " agents.skillDirs}; do
+        for link in "$home/$dir"/*; do
+          if [ -L "$link" ] && [[ "$(readlink "$link")" == /nix/store/* ]] \
+            && [[ ! -v "skills[$(basename "$link")]" ]]; then
+            rm -f "$link"
+          fi
+        done
+      done
+
+      ${lib.getExe claudeDefaults} "$home"
 
       # Root created these dirs; the harnesses need to write next to the links.
       for dir in .config/opencode .claude .agents .codex .gemini; do
