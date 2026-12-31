@@ -1,8 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-readonly repo=/etc/nixos
-cd "$repo"
+repo=/etc/nixos
 
 sudo() {
   if grep -q 'NoNewPrivs:[[:space:]]*1' /proc/self/status 2>/dev/null; then
@@ -102,6 +101,14 @@ if (($# > 1)); then
   usage >&2
   exit 2
 fi
+
+# --check and --build test the checkout this script is in, so they also work in a
+# worktree. A switch always comes from /etc/nixos.
+if [[ "$mode" != switch ]]; then
+  repo="$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")"
+fi
+readonly repo
+cd "$repo"
 
 readonly runtime_dir="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}"
 exec 9>"$runtime_dir/nixos-rebuild.lock"

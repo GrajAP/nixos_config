@@ -4,7 +4,9 @@ Rules and skills for the AI agents I use: Claude Code, Codex, OpenCode and Gemin
 
 - `AGENTS.md`: how agents should work with me
 - `skills/`: one folder per skill
+- `prompts/`: Theo's standalone prompts from recent videos (`t3dotgg/tstack` PR #51 and video patterns)
 - `skills.nix`: list of skills and where they go
+- `claude-defaults.nix`: default model for Claude Code
 - `default.nix`: home-manager module that links everything
 
 ## Skills
@@ -21,7 +23,9 @@ Rules and skills for the AI agents I use: Claude Code, Codex, OpenCode and Gemin
 | `sol-loop` | a different model reviews the change until it's ok |
 | `unslop` | cleans up AI-looking code and text |
 
-`full-send`, `full-stop`, `file-pr`, `babysit-pr`, `catch-up` and `leaving-pr-comments` are Theo's, from the `tstack` flake input. `sol-loop` is also his idea, but I don't have GPT Sol so I rewrote it.
+Everything in Theo's `tstack` is linked too, from the `tstack` flake input: `full-send`, `full-stop`, `file-pr`, `babysit-pr`, `catch-up`, `council`, `modernize`, `takeover`, `leaving-pr-comments` and whatever he adds next. lenovo updates that input every night. `sol-loop` is also his idea, but I don't have GPT Sol so I rewrote it and mine wins.
+
+Default model on every host: Claude Opus 5.6, effort high (`claude-defaults.nix`). Rebuild sets it again, so change it there.
 
 ## Where it goes
 

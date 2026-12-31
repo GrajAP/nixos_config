@@ -85,6 +85,8 @@
     # any push to main into root on this box. Deploy with:
     #   ssh lenovo-user-ts 'cd /etc/nixos && git pull --ff-only && sudo nixos-rebuild switch --flake path:/etc/nixos#lenovo'
     pull = false;
+    # The PC updates the other inputs, but it is not always on.
+    updateTstack = true;
     # This box is the tailnet's only always-on path to the others. If tailscaled
     # is not back after a switch, the run rolls the switch back by itself.
     criticalUnits = [

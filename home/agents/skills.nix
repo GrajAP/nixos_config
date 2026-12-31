@@ -8,16 +8,18 @@
   localNames =
     lib.filter (name: builtins.pathExists (local + "/${name}/SKILL.md"))
     (builtins.attrNames (builtins.readDir local));
-  # full-send and full-stop call file-pr, babysit-pr and sol-loop by name.
-  # sol-loop is local (skills/sol-loop): there is no GPT Sol access here.
-  # catch-up calls leaving-pr-comments by name.
-  tstackNames = ["full-send" "full-stop" "file-pr" "babysit-pr" "catch-up" "leaving-pr-comments"];
+  # Every tstack skill, so new upstream ones arrive with the flake input. A local
+  # skill of the same name wins: sol-loop is local, there is no GPT Sol access.
+  tstack = "${inputs.tstack}/skills";
+  tstackNames =
+    lib.filter (name: builtins.pathExists "${tstack}/${name}/SKILL.md")
+    (builtins.attrNames (builtins.readDir tstack));
 in {
   instructions = ./AGENTS.md;
 
   skills =
-    lib.genAttrs localNames (name: local + "/${name}")
-    // lib.genAttrs tstackNames (name: "${inputs.tstack}/skills/${name}");
+    lib.genAttrs tstackNames (name: "${tstack}/${name}")
+    // lib.genAttrs localNames (name: local + "/${name}");
 
   skillDirs = [
     ".config/opencode/skills"

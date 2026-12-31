@@ -23,7 +23,7 @@ This applies in every project. If a project has its own `AGENTS.md` or `CLAUDE.m
 - When I ask you to investigate, I want to know what the fix is, not get code. Come back when you're sure.
 - Found a simple fix halfway through? Tell me right away, don't finish the audit first.
 - Anything longer than a minute (build, tests, CI, a job over SSH) runs in the background. Never wait with `sleep` in the foreground.
-- The same fix failed twice: stop and tell me what you tried. No third version.
+- The same fix failed twice: stop and tell me what you tried. No third version. Exception: a cheap model failed, then redo it once on a stronger one.
 - Other agents, reviews and READMEs can be wrong. Check the code before you act on them.
 - Parallel sub-agents: say at the start who edits which files, or they'll overwrite each other. Use them only for work that's really separate, not five agents on one thing.
 
@@ -38,10 +38,11 @@ This applies in every project. If a project has its own `AGENTS.md` or `CLAUDE.m
 
 ## Models
 
+- Default everywhere: Claude Opus 5.6, effort high.
 - Which model, or how to prompt it: load `model-pick`.
 - Model not enabled? Take the next best one from `model-pick`, tell me in one line which, and keep going.
 - Boring work (edits, formatting, searches, rebuilds) stays on the cheap or free model in the current thread.
-- Antigravity subagents (Gemini 3.8 Flash, high) are free and unlimited but not smart. Very simple tasks only.
+- Antigravity subagents (Gemini Helium, high) are free and unlimited but not smart. Very simple tasks only.
 - OpenCode free models hit rate limits and then hang with no output. It's not your prompt: cancel it and move the work to another provider, don't wait or retry.
 - Reviews, plans and everything people will read (docs, copy, UI text) get the strongest model that's enabled. In T3 Code, also send it with `delegate_task` to a different provider. A model never reviews its own diff, unless it's the only one enabled, then tell me.
 - A cheap model did it badly? Redo it on a stronger one without asking. I care about the result, not the price.
