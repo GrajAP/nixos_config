@@ -48,8 +48,15 @@
   # back on at every connect.
   networking.networkmanager.wifi.powersave = lib.mkForce null;
 
-  # Where the lid close below hibernates to. zram cannot hold an image.
-  boot.resumeDevice = "/dev/disk/by-uuid/496e2c39-9840-4168-a29f-d684ed5951e1";
+  boot = {
+    # Where the lid close below hibernates to. zram cannot hold an image.
+    resumeDevice = "/dev/disk/by-uuid/496e2c39-9840-4168-a29f-d684ed5951e1";
+    # No pause in the boot menu. Hold Space at power-on to get it.
+    loader.timeout = lib.mkForce 0;
+  };
+
+  # Only rebuilds read /boot. Checking and mounting it took 1.5 s of every boot.
+  fileSystems."/boot".options = ["x-systemd.automount"];
 
   # rebuild.sh builds on the PC when it is reachable. The switch runs as root,
   # which does not read ~/.ssh/config.
@@ -88,14 +95,26 @@
   systemd = {
     sleep.settings.Sleep.HibernateDelaySec = "2h";
 
-    services = lib.genAttrs ["nix-gc" "nix-optimise" "fstrim"] (_: {
-      unitConfig.ConditionACPower = true;
-      serviceConfig = {
-        IOSchedulingClass = "idle";
-        CPUSchedulingPolicy = "idle";
-        Nice = 19;
+    services =
+      lib.genAttrs ["nix-gc" "nix-optimise" "fstrim"] (_: {
+        unitConfig.ConditionACPower = true;
+        serviceConfig = {
+          IOSchedulingClass = "idle";
+          CPUSchedulingPolicy = "idle";
+          Nice = 19;
+        };
+      })
+      // {
+        # Home Manager takes 2.5 s at boot. The login screen does not need it,
+        # only the session does, so the wait moves behind the password.
+        home-manager-grajpap.before = lib.mkForce [];
+        # Would mount /boot early again. systemd-boot refreshes its seed itself.
+        systemd-boot-random-seed.enable = false;
+        "user@1000" = {
+          overrideStrategy = "asDropin";
+          after = ["home-manager-grajpap.service"];
+        };
       };
-    });
 
     # Hyprland and Quickshell live in session.slice, the apps in app.slice. With
     # all 4 threads busy the desktop dropped 2.4% of frames at equal weights and

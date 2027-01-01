@@ -9,6 +9,9 @@
 ## Notes
 
 - systemd-boot, single boot: `fleet.bootloader = "systemd-boot"`, do not copy the PC's GRUB setup here.
+- The boot menu is skipped. Hold Space at power-on to pick an older generation.
+- Login is the lock screen drawn by Quickshell in cage (`system/wayland/greeter.nix`). If it fails to start, tuigreet takes over.
+- Boot, measured 2027-01-01: 26 s, of which the BIOS takes 6.5 s. `/boot` is an automount, Home Manager no longer holds back the login screen, and greetd no longer waits for the other boot jobs.
 - Campus eduroam: run `eduroam` (home/scripts/eduroam) once, it owns the NetworkManager profile outside Nix.
 - Per-host `fleet.*` settings are declared in `hosts/dell/default.nix`, see that file, not a doc table.
 

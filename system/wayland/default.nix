@@ -4,7 +4,7 @@
   config,
   ...
 }: {
-  imports = [./fonts.nix ./kanata.nix ./pipewire.nix ./services.nix];
+  imports = [./fonts.nix ./greeter.nix ./kanata.nix ./pipewire.nix ./services.nix];
   environment.etc."greetd/environments".text = ''
     Hyprland (UWSM)
   '';
