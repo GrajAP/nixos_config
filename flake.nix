@@ -69,8 +69,7 @@
     formatter.${system} = pkgs.alejandra;
     checks.${system} = {
       no-dashes = pkgs.runCommand "check-no-dashes" {nativeBuildInputs = [pkgs.gnugrep];} ''
-        if LC_ALL=C.UTF-8 grep -rIE ${''\''}—|–${''\''} ${inputs.self} >/dev/null 2>&1; then
-          LC_ALL=C.UTF-8 grep -rIE ${''\''}—|–${''\''} ${inputs.self}
+        if LC_ALL=C.UTF-8 grep -rInP --exclude-dir=.git --exclude-dir=node_modules '[\x{2013}\x{2014}]' ${inputs.self}; then
           echo "em or en dash found: supported punctuation is comma, colon, hyphen"
           exit 1
         fi

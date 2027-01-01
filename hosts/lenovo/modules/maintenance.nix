@@ -17,7 +17,7 @@
   # ---------------------------------------------------------------------------
   # Agent scratch pruning
   #
-  # /tmp/opencode and ~/.t3/worktrees are not part of any backup and grow without
+  # /tmp/opencode, /tmp/claude-1000 and ~/.t3/worktrees are in no backup and grow without
   # bound: one fortnight of agent sessions put 13G in /tmp/opencode and 34G in
   # T3 Code worktrees, which is what pushed / to 92% on a 219G SSD.
   #
@@ -62,6 +62,20 @@
         rm -rf -- "$p" && pruned=$((pruned + 1)) || skipped=$((skipped + 1))
       done
     fi
+
+    # /tmp/claude-1000/<project>/<session>. By the newest file inside: a
+    # directory's own mtime does not move when a deeper file changes.
+    for p in /tmp/claude-1000/*/*; do
+      [ -d "$p" ] && [ ! -L "$p" ] || continue
+      recent=$(find "$p" -mtime -2 -print -quit) || continue
+      [ -z "$recent" ] || continue
+      if grep -qF "$p" "$inuse"; then
+        echo "agent-scratch-prune: in use, keeping $p"
+        skipped=$((skipped + 1))
+        continue
+      fi
+      rm -rf -- "''${p:?}" && pruned=$((pruned + 1)) || skipped=$((skipped + 1))
+    done
 
     # T3 Code worktrees: ask git, never rm.
     wtroot=/home/grajpap/.t3/worktrees

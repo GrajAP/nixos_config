@@ -143,6 +143,8 @@ in {
         wantedBy = lib.mkForce [];
       };
       nextcloud-notify_push_setup = {
+        # It checks the public tailnet URL.
+        after = ["tailscale-serve.service"];
         environment.NEXTCLOUD_URL = "http://127.0.0.1:${toString backendPort}";
         requiredBy = lib.mkForce [];
         wantedBy = lib.mkForce [];

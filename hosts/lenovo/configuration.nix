@@ -28,6 +28,7 @@
     ./modules/poco-adb.nix # restore POCO ADB TCP after phone reboot
     ./modules/t3-devices.nix # Android SDK tree for T3's device panel (POCO testing)
     ./modules/ardia.nix # headless Ardia browser for agents
+    ./modules/agent-screen.nix # private screen per agent session
 
     # Shared with grajpap: t3 CLI, T3 Connect environment, theme publishing
     ../../apps/t3code/modules/nixos.nix
@@ -60,9 +61,17 @@
   # t3Gate is the headless half of T3 Gate: `t3-running-count`, so the desktops
   # can ask this box over SSH whether an agent is running here.
   fleet = {
-    agents.enable = true;
+    agents = {
+      enable = true;
+      # Agents write Bash. The login shell stays zsh.
+      claudeEnv.CLAUDE_CODE_SHELL = "/run/current-system/sw/bin/bash";
+    };
     t3Gate.enable = true;
   };
+
+  # Managed memory: Claude Code loads it for every model, also Opus 5.6, which
+  # runs without ~/.claude/CLAUDE.md.
+  environment.etc."claude-code/CLAUDE.md".source = ./claude-guide.md;
 
   # Headless T3 Code host: `t3 serve`, `t3 theme` and `t3 connect` for T3
   # Connect. The service env comes from the drop-in `t3 service install` writes
@@ -85,6 +94,8 @@
     # any push to main into root on this box. Deploy with:
     #   ssh lenovo-user-ts 'cd /etc/nixos && git pull --ff-only && sudo nixos-rebuild switch --flake path:/etc/nixos#lenovo'
     pull = false;
+    # The PC updates the other inputs, but it is not always on.
+    updateTstack = true;
     # This box is the tailnet's only always-on path to the others. If tailscaled
     # is not back after a switch, the run rolls the switch back by itself.
     criticalUnits = [

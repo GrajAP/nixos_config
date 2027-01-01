@@ -25,6 +25,7 @@
 #   AUTO_REBUILD_WHEN_USER_SESSION=boot|skip|switch
 #                                           what to do while a desktop is in use
 #   AUTO_REBUILD_UPDATE_INPUTS=1            refresh flake.lock first (one host only)
+#   AUTO_REBUILD_UPDATE_TSTACK=1            refresh only the tstack input (one host only)
 #   AUTO_REBUILD_CRITICAL_UNITS="a b"       roll back if these are not active
 #   AUTO_REBUILD_LINT_CHECKS="a b"          which flake checks to run
 set -euo pipefail
@@ -39,6 +40,7 @@ rebuild_mode="${AUTO_REBUILD_MODE:-switch}"
 # never logged out.
 readonly session_mode="${AUTO_REBUILD_WHEN_USER_SESSION:-boot}"
 readonly update_inputs_enabled="${AUTO_REBUILD_UPDATE_INPUTS:-0}"
+readonly update_tstack_enabled="${AUTO_REBUILD_UPDATE_TSTACK:-0}"
 session_busy=0
 readonly critical_units="${AUTO_REBUILD_CRITICAL_UNITS:-tailscaled}"
 readonly lint_checks="${AUTO_REBUILD_LINT_CHECKS:-formatting statix deadnix shellcheck}"
@@ -159,6 +161,44 @@ format_tree() {
   "$formatter/bin/alejandra" --quiet "$repo"
 }
 
+# `nix flake update` asks the GitHub API for every input. Anonymous calls share
+# 60 an hour per IP, which a VPN exit uses up, so log in when gh has a token that
+# works. A dead token is worse than none: GitHub answers 401.
+flake_update() {
+  local token
+  if gh api user --silent 2>/dev/null && token="$(gh auth token 2>/dev/null)"; then
+    NIX_CONFIG="access-tokens = github.com=$token" nix flake update "$@"
+  else
+    log "WARNING: gh is not logged in, updating without a token"
+    nix flake update "$@"
+  fi
+}
+
+# The agent skills, on a host that is always on. Separate from update_inputs, so
+# a broken nixpkgs never holds them back.
+update_tstack() {
+  if ! tree_clean; then
+    log "working tree has local changes, not updating tstack"
+    return 0
+  fi
+  if ! flake_update tstack; then
+    log "WARNING: tstack update failed; keeping the old lock"
+    git checkout -- flake.lock
+    return 0
+  fi
+  if git diff --quiet -- flake.lock; then
+    log "tstack already up to date"
+    return 0
+  fi
+  if ! nix eval --raw "path:$repo#nixosConfigurations.$host.config.system.build.toplevel.drvPath" >/dev/null; then
+    log "WARNING: $host does not evaluate with the new tstack; reverting it"
+    git checkout -- flake.lock
+    return 0
+  fi
+  git commit -q -m "chore(flake): update tstack (auto-rebuild on ${host})" -- flake.lock
+  log "updated tstack as $(git rev-parse --short HEAD)"
+}
+
 # Refresh flake.lock, and keep it only if every host still evaluates, this
 # host's system builds and the flake checks pass. A broken upstream then costs one log line instead of a
 # fleet that cannot rebuild.
@@ -168,7 +208,7 @@ update_inputs() {
     log "working tree has local changes, not updating inputs"
     return 0
   fi
-  if ! nix flake update; then
+  if ! flake_update; then
     log "WARNING: nix flake update failed; keeping the old lock"
     git checkout -- flake.lock
     return 0
@@ -362,6 +402,9 @@ main() {
   # After the merge, so the lock is validated against the tree that gets built.
   if truthy "$update_inputs_enabled"; then
     update_inputs
+  fi
+  if truthy "$update_tstack_enabled"; then
+    update_tstack
   fi
 
   leave_if_edited
