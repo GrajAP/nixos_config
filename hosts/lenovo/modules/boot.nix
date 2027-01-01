@@ -36,12 +36,18 @@
         "mitigations=off"
       ];
 
+    # It would take /dev/watchdog0 from iTCO_wdt, the watchdog tested here.
+    blacklistedKernelModules = ["intel_oc_wdt"];
+
     kernel.sysctl = {
       "vm.swappiness" = 10;
       # Nobody is next to this box to press the button after a panic.
       "kernel.panic" = 10;
     };
   };
+
+  # Restarts the box when it hangs.
+  systemd.settings.Manager.RuntimeWatchdogSec = "60s";
 
   # ---------------------------------------------------------------------------
   # Swap
@@ -66,7 +72,16 @@
   # ---------------------------------------------------------------------------
   networking = {
     hostName = "lenovo";
-    networkmanager.enable = true;
+    networkmanager = {
+      enable = true;
+      # The POCO on USB also offers a network. It took the default route from the
+      # cable when it came up first at boot.
+      settings.connection-usb-phone = {
+        match-device = "driver:rndis_host";
+        "ipv4.route-metric" = 1000;
+        "ipv6.route-metric" = 1000;
+      };
+    };
   };
 
   time.timeZone = "Europe/Warsaw";
