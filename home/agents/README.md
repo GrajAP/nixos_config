@@ -36,6 +36,8 @@ Default model on every host: Claude Opus 5.6, effort high (`claude-defaults.nix`
 
 Opus 5.6 is the exception: the `claude` wrapper in `apps/t3code/package.nix` hides `~/.claude/CLAUDE.md` from it. Project files still load.
 
+lenovo also has `hosts/lenovo/claude-guide.md`, linked to `/etc/claude-code/CLAUDE.md`: facts about that machine. Claude Code loads it for every model, Opus 5.6 too.
+
 `~/.codex/AGENTS.md` isn't linked because it has its own local content. lenovo has no home-manager, so `system/agents/default.nix` does the same there with a oneshot service.
 
 ## New skill

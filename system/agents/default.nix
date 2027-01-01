@@ -10,7 +10,10 @@
   cfg = config.fleet.agents;
 
   agents = import ../../home/agents/skills.nix {inherit lib inputs;};
-  claudeDefaults = import ../../home/agents/claude-defaults.nix {inherit pkgs;};
+  claudeDefaults = import ../../home/agents/claude-defaults.nix {
+    inherit pkgs;
+    env = cfg.claudeEnv;
+  };
 
   # "<path under $HOME> <store path>", one per line. Store paths have no spaces.
   linkLines =
@@ -79,6 +82,12 @@ in {
       type = lib.types.str;
       default = "grajpap";
       description = "Whose home the links are installed into.";
+    };
+
+    claudeEnv = lib.mkOption {
+      type = lib.types.attrsOf lib.types.str;
+      default = {};
+      description = "Environment variables for Claude Code on this host, set in ~/.claude/settings.json.";
     };
   };
 

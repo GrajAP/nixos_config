@@ -36,7 +36,11 @@
         "mitigations=off"
       ];
 
-    kernel.sysctl."vm.swappiness" = 10;
+    kernel.sysctl = {
+      "vm.swappiness" = 10;
+      # Nobody is next to this box to press the button after a panic.
+      "kernel.panic" = 10;
+    };
   };
 
   # ---------------------------------------------------------------------------
