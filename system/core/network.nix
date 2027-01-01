@@ -56,7 +56,7 @@ in {
   # behind, enough to fill the root disk. Cap the cache here; the volumes are
   # swept by docker-prune-orphans below.
   virtualisation.docker = {
-    enable = true;
+    enable = !config.fleet.lean;
     enableOnBoot = false;
     daemon.settings.builder.gc = {
       enabled = true;
@@ -82,7 +82,7 @@ in {
       # which also deletes stopped containers, and with them the anonymous
       # volumes a stopped compose stack still needs. `volume prune` only takes
       # anonymous volumes that no container, running or stopped, refers to.
-      docker-prune-orphans = {
+      docker-prune-orphans = mkIf config.virtualisation.docker.enable {
         description = "Remove orphaned anonymous Docker volumes and dangling images";
         after = ["docker.service"];
         serviceConfig = {
@@ -100,7 +100,7 @@ in {
       NetworkManager-wait-online.enable = false;
     };
 
-    timers.docker-prune-orphans = {
+    timers.docker-prune-orphans = mkIf config.virtualisation.docker.enable {
       wantedBy = ["timers.target"];
       timerConfig = {
         OnCalendar = "weekly";

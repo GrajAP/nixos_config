@@ -5,12 +5,12 @@
 }: {
   imports = [
     ./hardware-configuration.nix
-    # Android SDK for React Native on a USB device. Studio and the emulator
-    # stay behind fleet.heavy.enable.
-    ../../system/mobile
   ];
 
   networking.hostName = "dell";
+
+  # C and C++ coursework. The PC gets these with the Android toolchain.
+  environment.systemPackages = [pkgs.cmake pkgs.gcc];
 
   # Same desktop as the PC minus fleet.heavy. The reasons for each switch are
   # in the option descriptions in configuration.nix.

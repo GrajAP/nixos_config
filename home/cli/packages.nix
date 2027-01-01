@@ -14,7 +14,6 @@
       cpufetch
       ddd
       doppler
-      docker-compose
       fastfetch
       fd
       ffmpeg-full
@@ -50,5 +49,8 @@
       zip
       zoxide
     ]
-    ++ lib.optional (!lean) audacity;
+    ++ lib.optionals (!lean) [
+      audacity
+      docker-compose
+    ];
 }

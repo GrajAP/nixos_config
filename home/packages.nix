@@ -12,8 +12,6 @@
       rnnoise-plugin
       rnnoise
 
-      # AI coding harnesses
-      aider-chat
       claude-code
 
       # Hyprland's Home Manager package places its portal descriptor in the
@@ -22,6 +20,7 @@
       xdg-desktop-portal-gtk
     ]
     ++ lib.optionals (!lean) [
+      aider-chat
       easyeffects
       solaar
     ]

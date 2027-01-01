@@ -3,6 +3,7 @@
   pkgs,
   lib,
   heavy,
+  lean,
   ...
 }: let
   browser = ["ardia.desktop"];
@@ -69,21 +70,35 @@
     };
 in {
   xdg = {
-    dataFile = {
-      # Proton's web app accepts the percent-encoded mailto URI in this URL's fragment.
-      "applications/proton-mail.desktop".text = ''
-        [Desktop Entry]
-        Name=Proton Mail
-        GenericName=Email Client
-        Comment=Compose email with Proton Mail in Ardia
-        Exec=${protonMailHandler}/bin/proton-mail-handler %u
-        Icon=ardia
-        Terminal=false
-        Type=Application
-        Categories=Network;Email;
-        MimeType=x-scheme-handler/mailto;
-      '';
-    };
+    dataFile =
+      {
+        # Proton's web app accepts the percent-encoded mailto URI in this URL's fragment.
+        "applications/proton-mail.desktop".text = ''
+          [Desktop Entry]
+          Name=Proton Mail
+          GenericName=Email Client
+          Comment=Compose email with Proton Mail in Ardia
+          Exec=${protonMailHandler}/bin/proton-mail-handler %u
+          Icon=ardia
+          Terminal=false
+          Type=Application
+          Categories=Network;Email;
+          MimeType=x-scheme-handler/mailto;
+          NoDisplay=${lib.boolToString lean}
+        '';
+      }
+      // lib.optionalAttrs lean {
+        # Only for links: overrides the launcher entry of the package.
+        "applications/proton-pass.desktop".text = ''
+          [Desktop Entry]
+          Name=Proton Pass
+          Exec=proton-pass %U
+          Icon=proton-pass
+          Type=Application
+          MimeType=x-scheme-handler/protonpass;
+          NoDisplay=true
+        '';
+      };
     userDirs = {
       enable = true;
       setSessionVariables = true;

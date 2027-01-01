@@ -108,6 +108,9 @@ in {
       resyncTimer = "10m";
     };
   };
+  # On by default on every desktop, with 700 MB of voices.
+  services.speechd.enable = !config.fleet.lean;
+
   programs = {
     ydotool.enable = true;
     spicetify = {
@@ -122,7 +125,7 @@ in {
 
     fuse.userAllowOther = true;
     java = {
-      enable = true;
+      enable = !config.fleet.lean;
       package = pkgs.jre;
     };
 

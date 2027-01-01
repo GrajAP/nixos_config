@@ -29,8 +29,7 @@ of `home/` (same binds/shell/env). Divergence:
 
 - `fleet.heavy.enable = true` (only in `hosts/grajpap/default.nix`) pulls in
   gaming, Android Studio and the emulator, restic backups, health reporting
-  and the PC data disks. `hosts/dell/default.nix` sets it `false` and imports
-  `system/mobile` anyway, for platform-tools and the SDK.
+  and the PC data disks. `hosts/dell/default.nix` sets it `false`.
 - `fleet.dualBoot` (default `false`, `true` only in `hosts/grajpap/`) gates the
   Windows GRUB entry, `ntfs`, and the `pcie_aspm=off` / `nvme.noacpi=1` kernel
   params. Keep it off on battery machines.

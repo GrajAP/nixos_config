@@ -22,11 +22,8 @@ in {
 
   # Fleet-wide adb/scrcpy live in ./adb.nix; only the SDK/emulator stack is PC-only.
   #
-  # fleet.heavy.enable is what keeps Android Studio and the emulator off
-  # dell, which imports this module for platform-tools and the SDK but not
-  # for a second copy of a 4 GB IDE. The Android SDK itself stays ungated:
-  # React Native builds need it on a real USB device, which is why dell
-  # imports this module at all.
+  # Imported by the PC only. Android Studio and the emulator also need
+  # fleet.heavy.enable, so another host can take just the SDK.
   home-manager.users.grajpap = {
     home.packages = lib.optionals config.fleet.heavy.enable [
       pkgs.android-studio

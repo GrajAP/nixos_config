@@ -36,7 +36,11 @@
       # Full path: Ardia installs its command-line tool as ~/.local/bin/ardia,
       # which comes first in PATH and only prints its help.
       (binding "bind" "Launchers" "${mod}, F" "exec, ${config.home.profileDirectory}/bin/ardia" "Open Ardia browser")
-      (binding "bind" "Launchers" "${mod}, D" "exec, ferdium" "Open Ferdium")
+      (
+        if lean
+        then binding "bind" "Launchers" "${mod}, D" "exec, vesktop" "Open Discord"
+        else binding "bind" "Launchers" "${mod}, D" "exec, ferdium" "Open Ferdium"
+      )
       (binding "bind" "Launchers" "${mod}, E" "exec, nemo" "Open file manager")
       (binding "bind" "Launchers" "${mod}, S" "exec, signal-desktop" "Open Signal")
       (binding "bind" "Launchers" "${mod}, PERIOD" "exec, emote" "Open emoji picker")

@@ -1,6 +1,6 @@
 # dell: laptop, uni notes
 
-- What: same desktop as `grajpap`, minus `fleet.heavy` extras, battery-first, Android tooling included
+- What: same desktop as `grajpap`, minus `fleet.heavy` extras, battery-first, no Android SDK
 - Config: `hosts/dell/`, same unstable nixpkgs as the PC
 - IP: `192.168.1.126` LAN, `100.65.73.64` tailnet
 - SSH in: `ssh dell` (tailnet) / `ssh dell-lan`, user `grajpap`
@@ -35,9 +35,9 @@ Done:
 - Agents run on grajpap and lenovo: both are linked as T3 Code environments. Pick one of them for a new thread, not dell.
 - `./rebuild.sh` builds on grajpap when it answers over SSH (`grajpap-builder` in `hosts/dell/default.nix`), otherwise here. It needs no trust change on the PC: the PC builds the whole system and root on dell copies it back.
 - Lid closed on battery: suspend, then hibernate to the disk swap after 2 h.
-- No VS Code, Zed, LibreOffice, Krita, Postman, Antigravity, Google Cloud SDK, Wine or Android emulator: all `fleet.heavy`. The Android SDK stays, `EDITOR` is nvim.
+- No VS Code, Zed, LibreOffice, Krita, Postman, Antigravity, Google Cloud SDK, Wine or Android emulator: all `fleet.heavy`. No Android SDK either (only adb and scrcpy), `EDITOR` is nvim.
 - Wispr Flow starts by hand only: its autostart unit is masked with `fleet.autostart = false`.
-- `fleet.lean = true`: no Spotify, Kanata or auto-shutdown timer (nor their bar buttons), no OBS, Audacity, EasyEffects, Guitarix, Crosspipe, Calf or Solaar. The power button opens the power menu, Caps Lock is Esc.
+- `fleet.lean = true`: no Spotify, Kanata or auto-shutdown timer (nor their bar buttons), no OBS, Audacity, EasyEffects, Guitarix, Crosspipe, Calf or Solaar, no Docker, Java, aider or speech synthesis, and Vesktop instead of Ferdium (Super+D). The power button opens the power menu, Caps Lock is Esc.
 - Night light is 5500 K, not 3000 K: the panel is too dim even at full backlight. The moon button in the bar has a slider that overrides it (`~/.local/state/night-light/temperature`), on every desktop.
 - Measured on battery 2026-12-23: 48 Hz instead of 60 Hz saves nothing. The CPU package takes 1-1.5 W of about 7 W.
 - zram swap is 100% of RAM: it compresses about 4:1, and at 50% it overflowed to the SATA disk.
