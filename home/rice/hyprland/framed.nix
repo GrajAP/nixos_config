@@ -33,6 +33,16 @@ in {
           contrast = lib.mkForce 0.9;
           brightness = lib.mkForce 0.7;
         };
+        # Not a shadow: a flat backing exactly behind the window, only for Ardia
+        # (see the no_shadow rule). Ardia shows pages on a separate surface in a
+        # hole of its window, Hyprland rounds that surface too, and the
+        # wallpaper showed through the corners.
+        shadow = {
+          enabled = lib.mkForce true;
+          sharp = true;
+          range = 0;
+          color = lib.mkForce "rgb(${lib.removePrefix "#" look.shell})";
+        };
       };
     };
     # The panels slide out of the frame on their own.
@@ -47,6 +57,10 @@ in {
       {
         match.class = "(com\\.t3tools\\.T3Code|t3code|obsidian)";
         opacity = "0.94 0.94";
+      }
+      {
+        match.class = "negative:ardia";
+        no_shadow = true;
       }
     ];
   };
