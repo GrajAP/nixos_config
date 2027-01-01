@@ -1,0 +1,57 @@
+
+/* Signal's own color tokens. They come in pairs for light and dark, the dark
+   half is enough to replace. */
+:root,
+:host,
+body,
+.dark-theme {
+  color-scheme: dark !important;
+  --axo-color-surface-primary: @base@ !important;
+  --axo-color-surface-secondary: @mantle@ !important;
+  --axo-color-surface-tertiary: @surface0@ !important;
+  --axo-color-surface-quaternary: @surface1@ !important;
+  --axo-color-surface-card: @surface0@ !important;
+  --axo-color-surface-message-incoming: @surface0@ !important;
+  --axo-color-surface-message-outgoing: @surface2@ !important;
+  --axo-color-material-primary: @base@ !important;
+  --axo-color-material-secondary: @base@ !important;
+  --axo-color-material-tertiary: @surface0@ !important;
+  --axo-color-material-tertiary-pressed: @surface1@ !important;
+  --axo-color-material-quaternary: @surface0@ !important;
+  --axo-color-material-quaternary-pressed: @surface1@ !important;
+  --axo-color-material-dim-primary: @surface2@ !important;
+  --axo-color-material-dim-secondary: @surface2@ !important;
+  --axo-color-material-dialog: @surface0@ !important;
+  --axo-color-label-primary: @text@ !important;
+  --axo-color-label-secondary: @subtext0@ !important;
+  --axo-color-label-placeholder: @overlay2@ !important;
+  --axo-color-label-disabled: @overlay1@ !important;
+  --axo-color-label-accent: @peach@ !important;
+  --axo-color-label-affirmative: @green@ !important;
+  --axo-color-label-warning: @yellow@ !important;
+  --axo-color-label-destructive: @red@ !important;
+  /* White text sits on this one. */
+  --axo-color-fill-accent: color-mix(in srgb, @peach@ 62%, black) !important;
+  --axo-color-fill-accent-pressed: color-mix(in srgb, @peach@ 54%, black) !important;
+  --axo-color-fill-accent-tint: @peach@26 !important;
+  --axo-color-fill-accent-tint-pressed: @peach@33 !important;
+  --axo-color-border-primary: @text@14 !important;
+  --axo-color-border-secondary: @text@26 !important;
+  --axo-color-border-selected: @peach@ !important;
+  --axo-color-border-focused-outer: @peach@ !important;
+}
+
+/* The card with the QR code for linking a phone. */
+.module-InstallScreenQrCodeNotScannedStep__contents {
+  background: @base@ !important;
+  color: @text@ !important;
+}
+/* Phones need the white margin to find the code. */
+.module-InstallScreenQrCodeNotScannedStep__qr-code--loaded {
+  outline: 14px solid #fff;
+  border-radius: 2px;
+}
+
+::selection {
+  background: @peach@4d !important;
+}

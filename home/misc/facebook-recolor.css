@@ -65,3 +65,58 @@
 ::selection {
   background: @peach@4d;
 }
+
+/* The sign-in page has generated variable names, so it is matched by structure. */
+:root:has(#login_form) body {
+  background: @mantle@ !important;
+}
+:root:has(#login_form) div:has([role="main"]),
+:root:has(#login_form) div:has(> [role="contentinfo"]),
+:root:has(#login_form) [role="contentinfo"],
+:root:has(#login_form) [role="main"] {
+  background-color: @mantle@ !important;
+}
+:root:has(#login_form) [role="banner"] img,
+:root:has(#login_form) img[src*="/images/login/"] {
+  opacity: 0 !important;
+}
+:root:has(#login_form) div {
+  border-color: @surface1@ !important;
+}
+/* The photo's shade. */
+:root:has(#login_form) div:empty {
+  background-color: transparent !important;
+}
+:root:has(#login_form) hr {
+  background-color: @surface0@ !important;
+}
+#login_form div:has(> div > :is(input[name="email"], input[name="pass"])) {
+  background-color: @base@ !important;
+}
+:where(:root:has(#login_form) [role="main"]) :is(span, label, input) {
+  color: @text@ !important;
+}
+#login_form label {
+  color: @subtext0@ !important;
+}
+#login_form [role="button"] > [role="none"] {
+  background-color: @peach@ !important;
+}
+#login_form [role="button"] > [role="none"] span {
+  color: @mantle@ !important;
+}
+#login_form a[href^="/reg/"] span {
+  color: @peach@ !important;
+}
+#login_form a[href^="/reg/"] > [role="none"] {
+  background-color: transparent !important;
+}
+:root:has(#login_form) svg[aria-label="Meta logo"] {
+  filter: brightness(0) invert(0.7);
+}
+:root:has(#login_form) [role="dialog"] {
+  background-color: @base@ !important;
+}
+:root:has(#login_form) [role="dialog"] :is(span, li, h2, h3) {
+  color: @text@ !important;
+}

@@ -56,13 +56,13 @@
     builtins.replaceStrings
     (lib.concatMap (name: notations mocha.${name}) names)
     (lib.concatMap (name: notations cssPalette.${name}) names);
+  templateText = path:
+    builtins.replaceStrings (map (name: "@${name}@") names) (map (name: palette.${name}) names)
+    (builtins.readFile path);
 in {
-  inherit palette text;
+  inherit palette text templateText;
   accent = colors.base0D;
   # Own styles, with the palette names as @placeholders@.
-  template = path: let
-    used = lib.filterAttrs (name: _: lib.hasInfix "@${name}@" (builtins.readFile path)) palette;
-  in
-    pkgs.replaceVars path used;
+  template = path: pkgs.writeText (baseNameOf path) (templateText path);
   file = path: pkgs.writeText (baseNameOf path) (text (builtins.readFile path));
 }

@@ -118,11 +118,18 @@ def fix_calls(files_data):
 
 
 def replace_colors(replacements):
-    """`replacements` maps a file to its [old, new] pairs, each has to match."""
+    """`replacements` maps a file to its [old, new] pairs, each has to match.
+
+    A plain string instead of a pair is added to the end of the file.
+    """
     def edit(files_data):
         for path, pairs in replacements.items():
             text = files_data[path].decode('utf-8')
-            for old, new in pairs:
+            for pair in pairs:
+                if isinstance(pair, str):
+                    text += pair
+                    continue
+                old, new = pair
                 assert old in text, f"{old} not found in {path}"
                 text = text.replace(old, new)
             files_data[path] = text.encode('utf-8')

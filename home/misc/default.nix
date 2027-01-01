@@ -11,6 +11,7 @@
       ./ardia.nix
       ./ferdium.nix
       ./vesktop.nix
+      ./toolkits.nix
     ]
     ++ lib.optionals heavy [./vscode.nix];
 

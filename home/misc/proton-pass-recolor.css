@@ -1,0 +1,75 @@
+
+/* Every Proton theme only sets these variables. */
+:root,
+.ui-standard,
+.ui-prominent,
+.ui-violet,
+.ui-teal,
+.ui-orange,
+.ui-blue,
+.ui-red,
+.ui-green,
+#desktop-lobby {
+  color-scheme: dark !important;
+  --primary: @peach@ !important;
+  --primary-contrast: @mantle@ !important;
+  --interaction-norm: @peach@ !important;
+  --interaction-norm-contrast: @mantle@ !important;
+  --interaction-norm-major-1: color-mix(in srgb, @peach@ 92%, white) !important;
+  --interaction-norm-major-2: color-mix(in srgb, @peach@ 84%, white) !important;
+  --interaction-norm-major-3: color-mix(in srgb, @peach@ 76%, white) !important;
+  --interaction-norm-minor-1: color-mix(in srgb, @peach@ 30%, @base@) !important;
+  --interaction-norm-minor-2: color-mix(in srgb, @peach@ 18%, @base@) !important;
+  --interaction-weak: @surface0@ !important;
+  --interaction-weak-contrast: @text@ !important;
+  --interaction-weak-major-1: @surface1@ !important;
+  --interaction-weak-major-2: @surface1@ !important;
+  --interaction-weak-major-3: @surface2@ !important;
+  --interaction-weak-minor-1: @surface0@ !important;
+  --interaction-weak-minor-2: @base@ !important;
+  --interaction-default-hover: @text@14 !important;
+  --interaction-default-active: @text@26 !important;
+  --signal-danger: @red@ !important;
+  --signal-danger-contrast: @mantle@ !important;
+  --signal-warning: @yellow@ !important;
+  --signal-warning-contrast: @mantle@ !important;
+  --signal-success: @green@ !important;
+  --signal-success-contrast: @mantle@ !important;
+  --signal-info: @blue@ !important;
+  --signal-info-contrast: @mantle@ !important;
+  --text-norm: @text@ !important;
+  --text-weak: @subtext0@ !important;
+  --text-hint: @overlay2@ !important;
+  --text-disabled: @overlay1@ !important;
+  --text-invert: @mantle@ !important;
+  --field-norm: @surface1@ !important;
+  --field-hover: @surface2@ !important;
+  --field-disabled: @surface0@ !important;
+  --field-focus: @peach@ !important;
+  --field-highlight: @peach@4d !important;
+  --focus-outline: @peach@ !important;
+  --focus-ring: @peach@4d !important;
+  --border-norm: @surface1@ !important;
+  --border-weak: @surface0@ !important;
+  --background-norm: @base@ !important;
+  --background-weak: @surface0@ !important;
+  --background-strong: @surface1@ !important;
+  --background-invert: @text@ !important;
+  --backdrop-norm: @mantle@b3 !important;
+  --optional-link-norm: @peach@ !important;
+  --optional-sidebar-background-color: @mantle@ !important;
+  --optional-background-lowered: @mantle@ !important;
+  --optional-background-elevated: @base@ !important;
+  --optional-scrollbar-thumb-color: @surface2@ !important;
+  --upsell-modal-background-color: @surface0@ !important;
+  --upsell-modal-button-color: @peach@ !important;
+}
+
+/* Purple pictures of the sign-in and welcome screens. */
+.pass-public-layout,
+#desktop-lobby {
+  background: @mantle@ !important;
+}
+.pass-onboarding-modal-header-background {
+  background: @surface0@ !important;
+}
