@@ -25,6 +25,7 @@ This applies in every project. If a project has its own `AGENTS.md` or `CLAUDE.m
 - Anything longer than a minute (build, tests, CI, a job over SSH) runs in the background. Never wait with `sleep` in the foreground.
 - The same fix failed twice: stop and tell me what you tried. No third version. Exception: a cheap model failed, then redo it once on a stronger one.
 - Other agents, reviews and READMEs can be wrong. Check the code before you act on them.
+- Missing command on my machines: `nix shell nixpkgs#<package> -c <command>`. On lenovo read `/etc/claude-code/CLAUDE.md` first, it describes the machine.
 - Parallel sub-agents: say at the start who edits which files, or they'll overwrite each other. Use them only for work that's really separate, not five agents on one thing.
 
 ## Code

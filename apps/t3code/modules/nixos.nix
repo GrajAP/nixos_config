@@ -45,40 +45,39 @@
   ];
 
   # T3 downloads an unwrapped Chromium whose ELF loader has no Nix RPATH and
-  # NixOS has no ld.so.cache to fall back on, so the runtime libraries the
-  # browser needs have to come from an explicit LD_LIBRARY_PATH.
-  t3BrowserLibs = pkgs.buildEnv {
-    name = "t3-browser-libs";
-    paths = with pkgs; [
-      glib
-      nss
-      nspr
-      atk
-      at-spi2-core
-      at-spi2-atk
-      dbus
-      xorg.libX11
-      xorg.libXcomposite
-      xorg.libXdamage
-      xorg.libXext
-      xorg.libXrandr
-      xorg.libXfixes
-      xorg.libxcb
-      expat
-      libxkbcommon
-      systemd
-      alsa-lib
-      mesa
-      cairo
-      pango
-      fontconfig
-      freetype
-      wayland
-      libdrm
-      pkgs.stdenv.cc.cc.lib
-    ];
-    pathsToLink = ["/lib"];
-  };
+  # NixOS has no ld.so.cache to fall back on, so nix-ld provides them. Not
+  # LD_LIBRARY_PATH: that one also reaches Nix programs and breaks those built
+  # against another glibc.
+  browserLibs = with pkgs; [
+    glib
+    nss
+    nspr
+    atk
+    at-spi2-core
+    at-spi2-atk
+    dbus
+    xorg.libX11
+    xorg.libXcomposite
+    xorg.libXdamage
+    xorg.libXext
+    xorg.libXrandr
+    xorg.libXfixes
+    xorg.libxcb
+    expat
+    libxkbcommon
+    systemd
+    alsa-lib
+    mesa
+    libgbm
+    cairo
+    pango
+    cups
+    fontconfig
+    freetype
+    wayland
+    libdrm
+    pkgs.stdenv.cc.cc.lib
+  ];
 in {
   options.t3code = {
     enable = lib.mkEnableOption "T3 Code CLI, T3 Connect environment and theme publishing";
@@ -117,6 +116,8 @@ in {
       t3code.providerOpencode
     ];
 
+    programs.nix-ld.libraries = browserLibs;
+
     environment.etc = lib.mkIf cfg.serviceDropIn {
       "systemd/user/t3code.service.d/nixos.conf".text = ''
         [Service]
@@ -126,7 +127,6 @@ in {
         # dynamically linked provider binaries need the Nix loader.
         Environment=NIX_LD=/run/current-system/sw/share/nix-ld/lib/ld.so
         Environment=NIX_LD_LIBRARY_PATH=/run/current-system/sw/share/nix-ld/lib
-        Environment=LD_LIBRARY_PATH=${t3BrowserLibs}/lib
         # Antigravity's ACP ships its own Python and OpenSSL. Without a CA
         # bundle every Gemini request dies with SSL: CERTIFICATE_VERIFY_FAILED,
         # which the ACP surfaces as 502 Bad Gateway.

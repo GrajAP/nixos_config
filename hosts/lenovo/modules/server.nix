@@ -8,10 +8,6 @@ _: {
   # ===========================================================================
 
   services = {
-    # The default, dbus-broker, cannot replace a running dbus: a live switch is
-    # refused. Drop this line together with a planned reboot.
-    dbus.implementation = "dbus";
-
     # GUI stack: off
     xserver.enable = false;
     displayManager.gdm.enable = false;
@@ -84,8 +80,17 @@ _: {
     };
 
     slices = {
-      system.sliceConfig.ManagedOOMMemoryPressureLimit = "90%";
-      user.sliceConfig.ManagedOOMMemoryPressureLimit = "90%";
+      # Production is in system.slice, T3 and every agent in user.slice.
+      system.sliceConfig = {
+        ManagedOOMMemoryPressureLimit = "90%";
+        MemoryLow = "2G";
+        CPUWeight = 400;
+      };
+      user.sliceConfig = {
+        ManagedOOMMemoryPressureLimit = "90%";
+        MemoryHigh = "5G";
+        MemoryMax = "5500M";
+      };
       "-".sliceConfig.ManagedOOMMemoryPressureLimit = "90%";
     };
   };
