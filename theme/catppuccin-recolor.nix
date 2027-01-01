@@ -1,6 +1,6 @@
 # Catppuccin ports in the colors of another look: `palette` has the Catppuccin
-# names, `file` swaps the Mocha colors inside a CSS file in every notation the
-# ports use.
+# names, `text` and `file` swap the Mocha colors inside CSS in every notation
+# the ports use.
 {
   lib,
   pkgs,
@@ -51,16 +51,18 @@
     rgb = map (at: toString (lib.fromHexString (builtins.substring at 2 hex))) [0 2 4];
   in
     [hex (lib.toUpper hex)] ++ map (separator: lib.concatStringsSep separator rgb) [", " "," " "];
+
+  text =
+    builtins.replaceStrings
+    (lib.concatMap (name: notations mocha.${name}) names)
+    (lib.concatMap (name: notations cssPalette.${name}) names);
 in {
-  inherit palette;
+  inherit palette text;
+  accent = colors.base0D;
   # Own styles, with the palette names as @placeholders@.
   template = path: let
     used = lib.filterAttrs (name: _: lib.hasInfix "@${name}@" (builtins.readFile path)) palette;
   in
     pkgs.replaceVars path used;
-  file = path:
-    pkgs.writeText (baseNameOf path) (builtins.replaceStrings
-      (lib.concatMap (name: notations mocha.${name}) names)
-      (lib.concatMap (name: notations cssPalette.${name}) names)
-      (builtins.readFile path));
+  file = path: pkgs.writeText (baseNameOf path) (text (builtins.readFile path));
 }

@@ -33,7 +33,7 @@ PanelWindow {
     anchors.fill: parent
     anchors.margins: 3
     anchors.topMargin: Theme.framed ? Theme.frameWidth + 4 : 3
-    anchors.bottomMargin: Theme.framed ? Theme.frameWidth : 3
+    anchors.bottomMargin: Theme.framed ? Theme.frameWidth + 4 : 3
 
     // Framed: the clock holds the middle of the bar, the next event sits below
     // it and only when there is one.

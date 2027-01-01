@@ -58,6 +58,25 @@ in {
           ];
         }
       ];
+      # Touchpad: up and down follow the workspace animation, left and right go
+      # through the columns. Four fingers sideways also change the workspace.
+      gesture = [
+        {
+          fingers = 3;
+          direction = "vertical";
+          action = "workspace";
+        }
+        {
+          fingers = 3;
+          direction = "horizontal";
+          action = "scroll_move";
+        }
+        {
+          fingers = 4;
+          direction = "horizontal";
+          action = "workspace";
+        }
+      ];
       # Plain config values live under `config` and render as hl.config({...}).
       # (Stylix appends its own colors there automatically.)
       config = {
@@ -88,9 +107,6 @@ in {
             if lean
             then "caps:escape"
             else "caps:none";
-        };
-        gestures = {
-          workspace_swipe_forever = true;
         };
         xwayland = {
           force_zero_scaling = true;

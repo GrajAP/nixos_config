@@ -11,20 +11,22 @@ in {
   wayland.windowManager.hyprland.settings = lib.mkIf look.framed {
     config = {
       general = {
-        gaps_in = lib.mkForce 3;
-        # The frame takes 8 px and the bar side has none, 4 stay free around
-        # the windows.
+        gaps_in = lib.mkForce 2;
+        # 4 px stay free on every side and between windows. The frame takes 8 px,
+        # the bar side has none, and the scrolling layout adds gaps_in at the
+        # left and right.
         gaps_out = lib.mkForce {
           top = 12;
-          right = 4;
+          right = 2;
           bottom = 12;
-          left = 12;
+          left = 10;
         };
         "col.inactive_border" = lib.mkForce "rgba(${colors.base05}14)";
       };
       decoration = {
-        # Concentric with the 20 px inner corners of the frame.
-        rounding = lib.mkForce 16;
+        # Concentric with the 20 px inner corners of the frame: 14, the 2 px
+        # border and the 4 px gap.
+        rounding = lib.mkForce 14;
         # On for the laptop too: xray blurs only the wallpaper, once, and every
         # window reuses that image.
         blur = {

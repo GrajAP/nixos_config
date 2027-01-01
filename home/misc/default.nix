@@ -10,6 +10,7 @@
       ./stylus.nix
       ./ardia.nix
       ./ferdium.nix
+      ./vesktop.nix
     ]
     ++ lib.optionals heavy [./vscode.nix];
 

@@ -71,7 +71,10 @@
           '';
       });
 
-  discordDarkmodeCss = recolor ./ferdium-discord-darkmode.css;
+  discordDarkmodeCss =
+    if catppuccin
+    then ./ferdium-discord-darkmode.css
+    else import ./discord-css.nix {inherit lib pkgs recolored;};
   discordWebviewJs = ./ferdium-discord-webview.js;
   discordIndexJs = ./ferdium-discord-index.js;
   discordNotificationCompatJs = ./ferdium-discord-notification-compatibility.js;
