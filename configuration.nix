@@ -2,6 +2,7 @@
   inputs,
   config,
   lib,
+  pkgs,
   ...
 }: {
   imports = [
@@ -165,6 +166,12 @@
         read, so dell sets a higher value.
       '';
     };
+
+    theme = lib.mkOption {
+      type = lib.types.enum ["catppuccin-mocha" "porsche-mist"];
+      default = "catppuccin-mocha";
+      description = "Desktop color scheme. Lets one host try another theme without changing the rest of the fleet.";
+    };
   };
 
   config = {
@@ -178,6 +185,7 @@
         inherit inputs;
         heavy = config.fleet.heavy.enable;
         inherit (config) fleet;
+        look = (import ./theme/looks.nix {inherit pkgs;}).${config.fleet.theme};
         inherit (config.fleet) displayScale breaks calendarHeader autostart lean;
       };
       useGlobalPkgs = true;

@@ -8,8 +8,28 @@ import qs
 ColumnLayout {
   id: workspaceStack
   required property var shell
+  // Framed: dots that open into the app icons under the pointer. The delays
+  // keep the list still while the pointer only passes by.
+  property bool expanded: !Theme.framed
 
   spacing: 7
+
+  HoverHandler {
+    id: stackHover
+    margin: 8
+    enabled: Theme.framed
+    onHoveredChanged: expandTimer.restart()
+  }
+  Timer {
+    id: expandTimer
+    interval: stackHover.hovered ? 140 : 260
+    onTriggered: {
+      if (stackHover.hovered || !workspaceStack.shell.workspaceDragClient)
+        workspaceStack.expanded = stackHover.hovered;
+      else
+        restart();
+    }
+  }
 
   Repeater {
     model: shell.workspaceEntries
@@ -22,13 +42,15 @@ ColumnLayout {
       readonly property bool dropActive: dragTarget && shell.workspaceDragClient !== null
 
       Layout.fillWidth: true
-      implicitHeight: shell.workspaceCellHeight(modelData.id)
+      implicitHeight: workspaceStack.expanded ? shell.workspaceCellHeight(modelData.id) : (active ? 30 : 12)
+      clip: Theme.framed
       radius: 18
-      color: dragTarget ? Theme.accentSoft : (active ? Qt.rgba(Theme.accent.r, Theme.accent.g, Theme.accent.b, 0.22) : Qt.rgba(Theme.text.r, Theme.text.g, Theme.text.b, clients.length > 0 ? 0.08 : 0.02))
-      border.color: dragTarget || active ? Theme.accent : "transparent"
+      color: !workspaceStack.expanded ? "transparent" : dragTarget ? Theme.accentSoft : (active ? Qt.rgba(Theme.accent.r, Theme.accent.g, Theme.accent.b, 0.22) : Qt.rgba(Theme.text.r, Theme.text.g, Theme.text.b, clients.length > 0 ? 0.08 : 0.02))
+      border.color: workspaceStack.expanded && (dragTarget || active) ? Theme.accent : "transparent"
       border.width: 1
       scale: dragTarget ? 1.06 : 1
 
+      Behavior on implicitHeight { enabled: Theme.framed; NumberAnimation { duration: Theme.motionMedium; easing.type: Easing.OutCubic } }
       Behavior on color { ColorAnimation { duration: 140; easing.type: Easing.OutCubic } }
       Behavior on border.color { ColorAnimation { duration: 140; easing.type: Easing.OutCubic } }
       Behavior on scale { NumberAnimation { duration: 140; easing.type: Easing.OutCubic } }
@@ -72,7 +94,9 @@ ColumnLayout {
       }
 
       Column {
-        visible: workspaceCell.clients.length > 0
+        visible: opacity > 0 && workspaceCell.clients.length > 0
+        opacity: workspaceStack.expanded ? 1 : 0
+        Behavior on opacity { enabled: Theme.framed; NumberAnimation { duration: Theme.motionFast } }
         anchors.centerIn: parent
         spacing: 6
 
@@ -176,12 +200,15 @@ ColumnLayout {
       }
 
       Rectangle {
-        visible: workspaceCell.clients.length === 0
+        visible: !workspaceStack.expanded || workspaceCell.clients.length === 0
         anchors.centerIn: parent
-        width: 7
-        height: 7
+        width: Theme.framed ? 8 : 7
+        height: !workspaceStack.expanded && workspaceCell.active ? 28 : width
         radius: 4
-        color: workspaceCell.active ? Theme.accent : Qt.rgba(Theme.text.r, Theme.text.g, Theme.text.b, 0.28)
+        color: workspaceCell.active ? Theme.accent
+          : !workspaceStack.expanded && workspaceCell.clients.length > 0 ? Theme.muted
+          : Qt.rgba(Theme.text.r, Theme.text.g, Theme.text.b, 0.28)
+        Behavior on height { enabled: Theme.framed; NumberAnimation { duration: Theme.motionMedium; easing.type: Easing.OutCubic } }
       }
     }
   }

@@ -15,21 +15,35 @@ import qs
 PanelWindow {
   id: toolStatusWindow
   required property var shell
-  visible: shell.toolStatusVisible
+  property real reveal: shell.toolStatusVisible ? 1 : 0
+  Behavior on reveal { enabled: Theme.framed; NumberAnimation { duration: Theme.motionMedium; easing.type: Easing.OutCubic } }
+  visible: shell.toolStatusVisible || reveal > 0
   color: "transparent"
   implicitWidth: 330
-  implicitHeight: 78
-  anchors { bottom: true }
-  margins.bottom: 144
+  implicitHeight: 78 + Theme.frameWidth
+  // Framed: hangs from the top edge, because the OSD grows from the bottom one.
+  anchors { top: Theme.framed; bottom: !Theme.framed; left: Theme.framed; right: Theme.framed }
+  margins { bottom: Theme.framed ? 0 : 144; left: Theme.frameWidth; right: Theme.framed ? Theme.barWidth : 0 }
+  mask: Theme.framed ? noInput : null
+  Region { id: noInput }
   exclusionMode: ExclusionMode.Ignore
   WlrLayershell.layer: WlrLayer.Overlay
   WlrLayershell.namespace: "quickshell-tool-status"
+  PanelSkin {
+    visible: Theme.framed
+    anchors.fill: toolStatusPanel
+    attachTop: true
+    transform: Translate { y: toolStatusSlide.y }
+  }
   Rectangle {
-    anchors.fill: parent
+    id: toolStatusPanel
+    width: 330; height: 78
+    anchors { bottom: parent.bottom; horizontalCenter: parent.horizontalCenter }
+    transform: Translate { id: toolStatusSlide; y: (toolStatusWindow.reveal - 1) * toolStatusWindow.height }
     radius: 14
-    color: Theme.background
+    color: Theme.framed ? "transparent" : Theme.background
     border.color: shell.toolBusy ? Theme.accent : Theme.border
-    border.width: 1
+    border.width: Theme.framed ? 0 : 1
     RowLayout {
       anchors.fill: parent
       anchors.margins: 14

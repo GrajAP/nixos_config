@@ -4,19 +4,26 @@
   lib,
   fleet,
   heavy,
+  look,
   ...
 }: let
+  isCatppuccin = fleet.theme == "catppuccin-mocha";
   catppuccinGtk = pkgs.catppuccin-gtk.override {
     accents = ["blue"];
     size = "standard";
     variant = "mocha";
   };
+  t3codeTheme = pkgs.writeTextDir "${fleet.theme}.json" (import ../theme/t3code.nix {
+    inherit lib;
+    inherit (look) shell;
+    stylixColors = config.lib.stylix.colors;
+  });
 in {
   stylix = {
     enable = true;
     icons = {
       enable = true;
-      package = pkgs.catppuccin-papirus-folders;
+      package = look.icons;
       dark = "Papirus-Dark";
       light = "Papirus-Dark";
     };
@@ -24,25 +31,27 @@ in {
   home = {
     pointerCursor = {
       enable = true;
-      package = lib.mkForce pkgs.catppuccin-cursors.mochaBlue;
-      name = lib.mkForce "catppuccin-mocha-blue-cursors";
+      package = lib.mkForce look.cursor.package;
+      name = lib.mkForce look.cursor.name;
       size = lib.mkForce 24;
       gtk.enable = true;
       x11.enable = true;
     };
-    packages = [pkgs.catppuccin-cursors.mochaBlue];
+    packages = [look.cursor.package];
     sessionVariables = {
-      XCURSOR_THEME = "catppuccin-mocha-blue-cursors";
+      XCURSOR_THEME = look.cursor.name;
       XCURSOR_SIZE = "24";
-      HYPRCURSOR_THEME = "catppuccin-mocha-blue-cursors";
+      HYPRCURSOR_THEME = look.cursor.name;
       HYPRCURSOR_SIZE = "24";
     };
   };
-  gtk.theme = {
-    package = lib.mkForce catppuccinGtk;
-    name = lib.mkForce "catppuccin-mocha-blue-standard";
+  gtk = lib.mkIf isCatppuccin {
+    theme = {
+      package = lib.mkForce catppuccinGtk;
+      name = lib.mkForce "catppuccin-mocha-blue-standard";
+    };
+    gtk4.theme.name = config.gtk.theme.name;
   };
-  gtk.gtk4.theme.name = config.gtk.theme.name;
 
   # Every desktop host gets T3 Code; the module only supplies packages and
   # timers, the autostart stays with the compositor in home/rice/hyprland.
@@ -50,6 +59,7 @@ in {
     enable = true;
     channel = "nightly";
     vscode = heavy;
+    theme = lib.mkIf (!isCatppuccin) (t3codeTheme + "/${fleet.theme}.json");
     # Every nightly is a ~250 MB download, so the laptop looks less often.
     updateInterval = lib.mkIf fleet.laptop "12h";
   };

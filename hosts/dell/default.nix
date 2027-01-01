@@ -27,6 +27,7 @@
     wifiRandomMac = false;
     displayScale = 125;
     laptop = true;
+    theme = "porsche-mist";
     ardiaChannel = "nightly";
     t3codeAutostart = true;
     t3GateRemotes = ["lenovo-user-ts" "grajpap"];

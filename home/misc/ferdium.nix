@@ -1,17 +1,73 @@
 {
+  config,
+  fleet,
   lib,
+  look,
   pkgs,
   ...
 }: let
   jq = "${pkgs.jq}/bin/jq";
-  discordDarkmodeCss = ./ferdium-discord-darkmode.css;
+  # The styles are Catppuccin ports. Other themes swap its colors for their own,
+  # in every notation the files use.
+  mocha = {
+    rosewater = "f5e0dc";
+    flamingo = "f2cdcd";
+    pink = "f5c2e7";
+    mauve = "cba6f7";
+    red = "f38ba8";
+    maroon = "eba0ac";
+    peach = "fab387";
+    yellow = "f9e2af";
+    green = "a6e3a1";
+    teal = "94e2d5";
+    sky = "89dceb";
+    sapphire = "74c7ec";
+    blue = "89b4fa";
+    lavender = "b4befe";
+    text = "cdd6f4";
+    subtext1 = "bac2de";
+    subtext0 = "a6adc8";
+    overlay2 = "9399b2";
+    overlay1 = "7f849c";
+    overlay0 = "6c7086";
+    surface2 = "585b70";
+    surface1 = "45475a";
+    surface0 = "313244";
+    base = "1e1e2e";
+    mantle = "181825";
+    crust = "11111b";
+  };
+  palette =
+    lib.mapAttrs (_: lib.removePrefix "#")
+    (import ../../theme/catppuccin-map.nix config.lib.stylix.colors.withHashtag
+      // {
+        # Blue is the accent in these ports.
+        blue = config.lib.stylix.colors.base0D;
+        mantle = look.shell;
+        crust = look.shell;
+      });
+  notations = hex: let
+    rgb = map (at: toString (lib.fromHexString (builtins.substring at 2 hex))) [0 2 4];
+  in
+    [hex (lib.toUpper hex)] ++ map (separator: lib.concatStringsSep separator rgb) [", " "," " "];
+  names = builtins.attrNames mocha;
+  recolor = file:
+    if fleet.theme == "catppuccin-mocha"
+    then file
+    else
+      pkgs.writeText (baseNameOf file) (builtins.replaceStrings
+        (lib.concatMap (name: notations mocha.${name}) names)
+        (lib.concatMap (name: notations palette.${name}) names)
+        (builtins.readFile file));
+
+  discordDarkmodeCss = recolor ./ferdium-discord-darkmode.css;
   discordWebviewJs = ./ferdium-discord-webview.js;
   discordIndexJs = ./ferdium-discord-index.js;
   discordNotificationCompatJs = ./ferdium-discord-notification-compatibility.js;
-  gmailDarkmodeCss = ./ferdium-gmail-darkmode.css;
-  whatsappDarkmodeCss = ./ferdium-whatsapp-darkmode.css;
-  protonMailDarkmodeCss = ./ferdium-proton-mail-darkmode.css;
-  instagramDarkmodeCss = ./ferdium-instagram-darkmode.css;
+  gmailDarkmodeCss = recolor ./ferdium-gmail-darkmode.css;
+  whatsappDarkmodeCss = recolor ./ferdium-whatsapp-darkmode.css;
+  protonMailDarkmodeCss = recolor ./ferdium-proton-mail-darkmode.css;
+  instagramDarkmodeCss = recolor ./ferdium-instagram-darkmode.css;
   messengerIndexJs = ./ferdium-messenger-index.js;
   messengerWebviewJs = ./ferdium-messenger-webview.js;
   facebookIndexJs = ./ferdium-facebook-index.js;

@@ -200,6 +200,12 @@
     "--enable-features=AcceleratedVideoDecodeLinuxGL,AcceleratedVideoDecodeLinuxZeroCopyGL"
   ];
 
+  # Skip the Catppuccin Stylus bundle on non-Catppuccin themes so sites keep
+  # their native dark mode instead of Mocha Blue.
+  browserExtensions =
+    lib.optionals (fleet.theme == "catppuccin-mocha") [stylusExtension]
+    ++ [t3GateExtension];
+
   ardia = pkgs.callPackage ../../apps/ardia/package.nix {
     release = lib.importJSON (
       if fleet.ardiaChannel == "nightly"
@@ -209,7 +215,7 @@
     extraFlags =
       [
         "--password-store=basic"
-        "--load-extension=${stylusExtension},${t3GateExtension}"
+        "--load-extension=${lib.concatStringsSep "," browserExtensions}"
       ]
       ++ vaapiFlags;
     ozonePlatform =
@@ -220,6 +226,8 @@
 in {
   home.packages = [ardia];
 
-  xdg.dataFile."stylus/catppuccin-mocha-blue.json".source = catppuccinMochaBlue;
-  xdg.dataFile."stylus/custom-catppuccin-userstyles.json".source = customUserstyles;
+  xdg.dataFile = lib.mkIf (fleet.theme == "catppuccin-mocha") {
+    "stylus/catppuccin-mocha-blue.json".source = catppuccinMochaBlue;
+    "stylus/custom-catppuccin-userstyles.json".source = customUserstyles;
+  };
 }

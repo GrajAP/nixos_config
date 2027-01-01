@@ -6,9 +6,12 @@ import Quickshell.Widgets
 import qs
 
 PanelWindow {
-  required property var shell
-    visible: shell.powerVisible
-    focusable: true
+    id: powerMenu
+    required property var shell
+    property real reveal: shell.powerVisible ? 1 : 0
+    Behavior on reveal { enabled: Theme.framed; NumberAnimation { duration: Theme.motionPanel; easing.type: Easing.OutCubic } }
+    visible: shell.powerVisible || reveal > 0
+    focusable: shell.powerVisible || !visible
     color: "transparent"
     implicitWidth: 480; implicitHeight: 170
     anchors { top: true; left: true; right: true; bottom: true }
@@ -22,17 +25,26 @@ PanelWindow {
           shell.powerVisible = false;
       }
     }
+    PanelSkin {
+      visible: Theme.framed
+      anchors.fill: powerPanel
+      attachTop: true
+      transform: Translate { y: powerSlide.y }
+    }
     Rectangle {
       id: powerPanel
       width: 450; height: 140
       anchors.top: parent.top
       anchors.horizontalCenter: parent.horizontalCenter
-      anchors.topMargin: 0
+      anchors.horizontalCenterOffset: Theme.framed ? (Theme.frameWidth - Theme.barWidth) / 2 : 0
+      anchors.topMargin: Theme.frameWidth
+      transform: Translate { id: powerSlide; y: (powerMenu.reveal - 1) * (powerPanel.height + Theme.frameRadius) }
       focus: shell.powerVisible
-      radius: Theme.radiusLg; color: Theme.panel; border.width: 0
+      radius: Theme.radiusLg; color: Theme.framed ? "transparent" : Theme.panel; border.width: 0
       // Flush against the top edge: square off the top corners so the panel
       // reads as hanging from it; only the bottom corners stay rounded.
       Rectangle {
+        visible: !Theme.framed
         anchors { top: parent.top; left: parent.left; right: parent.right }
         height: parent.radius
         color: parent.color
@@ -49,15 +61,17 @@ PanelWindow {
           Rectangle {
             required property var modelData
             Layout.fillWidth: true; Layout.fillHeight: true; radius: 12
-            color: Theme.surface
+            color: Theme.framed && powerMouse.containsMouse ? Theme.accent : Theme.surface
+            Behavior on color { ColorAnimation { duration: Theme.motionFast } }
             ColumnLayout {
               anchors.centerIn: parent
-              Text { text: parent.parent.modelData.icon; color: Theme.text; font.family: Theme.font; font.pixelSize: 28; Layout.alignment: Qt.AlignHCenter }
-              Text { text: parent.parent.modelData.label; color: Theme.text; font.family: Theme.font; font.pixelSize: 11; Layout.alignment: Qt.AlignHCenter }
+              Text { text: parent.parent.modelData.icon; color: Theme.framed && powerMouse.containsMouse ? Theme.panel : Theme.text; font.family: Theme.font; font.pixelSize: 28; Layout.alignment: Qt.AlignHCenter }
+              Text { text: parent.parent.modelData.label; color: Theme.framed && powerMouse.containsMouse ? Theme.panel : Theme.text; font.family: Theme.framed ? Theme.fontSans : Theme.font; font.pixelSize: 11; Layout.alignment: Qt.AlignHCenter }
             }
             MouseArea {
               id: powerMouse
               anchors.fill: parent
+              hoverEnabled: Theme.framed
               cursorShape: Qt.PointingHandCursor
               onClicked: {
                 shell.powerVisible = false;

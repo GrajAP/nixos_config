@@ -1,0 +1,21 @@
+scheme: "Porsche Mist"
+author: "GrajAP"
+# Blue from the wallpaper, orange from its indicators. Chroma is raised for the
+# washed-out dell panel. base0D is the accent everywhere in this repo, so the
+# orange sits there and blue moves to base09.
+base00: "0a191f"
+base01: "10252e"
+base02: "193642"
+base03: "6e878d"
+base04: "9fb4b9"
+base05: "e4ecec"
+base06: "f0f5f5"
+base07: "fafdfd"
+base08: "f84f6c"
+base09: "7ca6e9"
+base0A: "ecd58a"
+base0B: "7bd79b"
+base0C: "1ec5dc"
+base0D: "f69756"
+base0E: "be88df"
+base0F: "a08675"

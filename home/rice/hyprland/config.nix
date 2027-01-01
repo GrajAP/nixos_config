@@ -36,7 +36,7 @@ in {
         {
           _args = [
             "XCURSOR_THEME"
-            "catppuccin-mocha-blue-cursors"
+            config.home.pointerCursor.name
           ];
         }
         {
@@ -48,7 +48,7 @@ in {
         {
           _args = [
             "HYPRCURSOR_THEME"
-            "catppuccin-mocha-blue-cursors"
+            config.home.pointerCursor.name
           ];
         }
         {

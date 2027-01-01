@@ -1,24 +1,24 @@
-{pkgs, ...}: let
-  wall = ./nix-black-4k.png;
+{
+  config,
+  pkgs,
+  ...
+}: let
+  look = (import ./looks.nix {inherit pkgs;}).${config.fleet.theme};
 in {
   stylix = {
     enable = true;
     autoEnable = true;
-    #base16Scheme = "${pkgs.base16-schemes}/share/themes/catppuccin-mocha.yaml";
-    base16Scheme = ./theme.yaml;
+    base16Scheme = look.scheme;
     polarity = "dark";
-    cursor = {
-      package = pkgs.catppuccin-cursors.mochaBlue;
-      name = "catppuccin-mocha-blue-cursors";
-      size = 24;
-    };
-    image = wall;
+    cursor = look.cursor // {size = 24;};
+    image = look.wallpaper;
+    inherit (look) fonts;
 
     targets.kmscon.enable = false;
 
     opacity = {
       applications = 1.0;
-      terminal = 0.8;
+      terminal = look.terminalOpacity;
       desktop = 1.0;
       popups = 0.8;
     };

@@ -15,11 +15,20 @@ import qs
 PanelWindow {
   id: widgetWindow
   required property var shell
+  readonly property bool screenshotPage: shell.widgetPage === "screenshot"
+  readonly property bool fullPage: shell.widgetPage === "calendar"
+  readonly property bool tallPage: shell.widgetPage === "clipboard"
+  // Framed look: the panel is part of the frame and slides out of it.
+  readonly property bool attached: Theme.framed && !fullPage
+  property real reveal: shell.widgetVisible ? 1 : 0
+  readonly property real slideX: attached && !screenshotPage ? (1 - reveal) * (widgetPanel.width + Theme.frameRadius) : 0
+  readonly property real slideY: attached && screenshotPage ? (reveal - 1) * (widgetPanel.height + Theme.frameRadius) : 0
+  Behavior on reveal { NumberAnimation { duration: shell.widgetMotionMs; easing.type: Easing.OutCubic } }
   visible: shell.widgetWindowShown
   focusable: true
   color: "transparent"
   anchors { top: true; left: true; right: true; bottom: true }
-  margins.right: 44
+  margins.right: Theme.barWidth
   exclusionMode: ExclusionMode.Ignore
 
   MouseArea {
@@ -32,35 +41,45 @@ PanelWindow {
     }
   }
 
+  PanelSkin {
+    visible: widgetWindow.attached
+    anchors.fill: widgetPanel
+    attachTop: widgetWindow.screenshotPage || widgetWindow.tallPage
+    attachRight: !widgetWindow.screenshotPage
+    attachBottom: !widgetWindow.screenshotPage
+    transform: Translate { x: widgetWindow.slideX; y: widgetWindow.slideY }
+  }
+
   Rectangle {
     id: widgetPanel
     width: Math.min(shell.widgetPreferredWidth(), shell.widgetPage === "calendar" ? parent.width : parent.width - 20)
-    height: Math.min(shell.widgetPreferredHeight(), shell.widgetPage === "calendar" ? parent.height : parent.height - 36)
+    height: Math.min(shell.widgetPreferredHeight(), shell.widgetPage === "calendar" ? parent.height : parent.height - (Theme.framed ? 2 * Theme.frameWidth : 36))
     // Screenshot page floats top-center like the launcher; every other page
     // parks bottom-right next to the bar stack. Calendar keeps its own edges.
     anchors.top: shell.widgetPage === "screenshot" ? parent.top : undefined
     anchors.horizontalCenter: shell.widgetPage === "screenshot" ? parent.horizontalCenter : undefined
-    anchors.topMargin: 0
+    anchors.topMargin: Theme.frameWidth
     anchors.right: shell.widgetPage === "screenshot" ? undefined : parent.right
     anchors.bottom: shell.widgetPage === "screenshot" ? undefined : parent.bottom
-    anchors.rightMargin: shell.widgetPage === "calendar" ? 0 : 10
-    anchors.bottomMargin: shell.widgetPage === "calendar" ? 0 : 18
+    anchors.rightMargin: Theme.framed || shell.widgetPage === "calendar" ? 0 : 10
+    anchors.bottomMargin: shell.widgetPage === "calendar" ? 0 : (Theme.framed ? Theme.frameWidth : 18)
     // Screenshot page is flush against the screen top: square top corners,
     // rounded bottom ones (drawn below, uniform alpha), no border.
     radius: shell.widgetPage === "screenshot" || shell.widgetPage === "calendar" ? 0 : Theme.radiusLg
     // Calendar is a large reading surface: 3% see-through shows bright
     // text from the window behind as ghost letters, so it stays opaque.
-    color: shell.widgetPage === "screenshot" ? "transparent" : (shell.widgetPage === "calendar" ? Theme.panel : shell.translucentPanel)
-    border.color: shell.widgetPage === "screenshot" ? "transparent" : Theme.border
-    border.width: shell.widgetPage === "screenshot" ? 0 : 1
+    color: widgetWindow.attached || shell.widgetPage === "screenshot" ? "transparent" : (shell.widgetPage === "calendar" ? Theme.panel : shell.translucentPanel)
+    border.color: Theme.framed || shell.widgetPage === "screenshot" ? "transparent" : Theme.border
+    border.width: Theme.framed || shell.widgetPage === "screenshot" ? 0 : 1
     clip: true
     focus: shell.widgetVisible
-    opacity: shell.widgetVisible ? 1 : 0
-    scale: shell.widgetVisible ? 1 : 0.96
+    opacity: shell.widgetVisible || widgetWindow.attached ? 1 : 0
+    scale: shell.widgetVisible || Theme.framed ? 1 : 0.96
     transformOrigin: Item.BottomRight
     transform: Translate {
-      y: shell.widgetVisible ? 0 : 14
-      Behavior on y { NumberAnimation { duration: shell.widgetMotionMs; easing.type: Easing.OutCubic } }
+      x: widgetWindow.slideX
+      y: widgetWindow.attached ? widgetWindow.slideY : (shell.widgetVisible ? 0 : 14)
+      Behavior on y { enabled: !widgetWindow.attached; NumberAnimation { duration: shell.widgetMotionMs; easing.type: Easing.OutCubic } }
     }
     HoverHandler {
       onHoveredChanged: {
@@ -85,7 +104,7 @@ PanelWindow {
     // corners (alpha would compound), so the screenshot sheet paints its
     // flush-top, rounded-bottom shape as a single uniform fill here.
     Canvas {
-      visible: shell.widgetPage === "screenshot"
+      visible: shell.widgetPage === "screenshot" && !Theme.framed
       anchors.fill: parent
       onPaint: {
         const ctx = getContext("2d");

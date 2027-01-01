@@ -11,6 +11,17 @@ Rules:
 - Hover/press feedback should be subtle: color shift plus tiny scale, never large bounce.
 - Add visual effects only when they communicate state or hierarchy.
 
+## Framed look
+
+`look.framed` in `theme/looks.nix` turns it on per theme, and QML reads it as `Theme.framed`.
+
+- The bar continues as an 8 px frame with concave inner corners (`ScreenFrame.qml`). Hyprland leaves the room through `gaps_out` in `hyprland/framed.nix`.
+- Panels have no border and use `PanelSkin` as their background. Set `attachTop`, `attachRight` and `attachBottom` for the edges that touch the bar or the frame.
+- A panel slides out of the edge it is attached to. It never fades or scales.
+- Bar icons are muted. Color means that something needs attention.
+- Small widgets fit their content (`widgetPreferredHeight`).
+- Every framed change sits behind `Theme.framed`, so the floating look stays the same.
+
 ## Widget Surfaces
 
 - Bar-launched widgets must use one of two surface classes.

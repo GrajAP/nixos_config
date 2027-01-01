@@ -151,7 +151,7 @@ ShellRoot {
   property string batteryPowerMode: ""
   readonly property color elevatedSurface: Qt.rgba(Theme.surface.r, Theme.surface.g, Theme.surface.b, 0.92)
   readonly property color hoverSurface: Qt.rgba(Theme.text.r, Theme.text.g, Theme.text.b, 0.08)
-  readonly property color translucentPanel: Qt.rgba(Theme.panel.r, Theme.panel.g, Theme.panel.b, 0.97)
+  readonly property color translucentPanel: Qt.rgba(Theme.panel.r, Theme.panel.g, Theme.panel.b, Theme.framed ? 1 : 0.97)
   readonly property color textCursorColor: {
     const surfaceLuma = Theme.surface.r * 0.299 + Theme.surface.g * 0.587 + Theme.surface.b * 0.114
     return surfaceLuma < 0.5 ? Theme.text : Theme.background
@@ -1220,17 +1220,23 @@ ShellRoot {
   }
   function widgetPreferredWidth() {
     if (widgetPage === "screenshot") return 940;
-    if (widgetPage === "calendar") return Math.min(widgetWindow.width, 1240);
+    if (widgetPage === "calendar") return Theme.framed ? widgetWindow.width : Math.min(widgetWindow.width, 1240);
     if (widgetPage === "clipboard") return 560;
     if (widgetPage === "tools") return 340;
     if (root.isSmallWidget(widgetPage)) return 430;
     return 420;
   }
   function widgetPreferredHeight() {
-    if (widgetPage === "screenshot") return 860;
+    if (widgetPage === "screenshot") return Theme.framed ? 780 : 860;
     if (widgetPage === "calendar") return widgetWindow.height;
     if (widgetPage === "clipboard") return widgetWindow.height;
-    if (widgetPage === "tools") return 340;
+    if (widgetPage === "tools") return Theme.framed && root.lean ? 170 : 340;
+    // A panel grown from the frame fits its content instead of a shared size.
+    if (Theme.framed && widgetPage === "nightlight") return 276;
+    if (Theme.framed && widgetPage === "tray") return Math.max(210, Math.min(500, 76 + SystemTray.items.values.length * 62));
+    if (Theme.framed && widgetPage === "battery") return 496;
+    if (Theme.framed && widgetPage === "audio" && root.audioTabMode === "devices" && !root.hoverWidgetMenuOpen) return 430;
+    if (Theme.framed && widgetPage === "weather" && root.weatherForecastMode === "current") return 436;
     if (root.isSmallWidget(widgetPage)) return 500;
     return 620;
   }
@@ -2159,6 +2165,11 @@ ShellRoot {
   Variants {
     model: Quickshell.screens
     Bar { shell: root }
+  }
+
+  Variants {
+    model: Theme.framed ? Quickshell.screens : []
+    ScreenFrame { shell: root }
   }
 
   WidgetWindow { id: widgetWindow; shell: root }

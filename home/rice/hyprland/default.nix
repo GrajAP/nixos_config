@@ -6,6 +6,7 @@
   autostart,
   fleet,
   lean,
+  look,
   ...
 }: let
   inherit (fleet.monitors) primary side sideFallback;
@@ -292,7 +293,7 @@
   # dell is a T3 Code terminal: the one app it starts even without autostart.
   inherit (fleet) t3codeAutostart;
 in {
-  imports = [./config.nix ./binds.nix];
+  imports = [./config.nix ./binds.nix ./framed.nix ./framed-lock.nix];
   home.packages =
     with pkgs;
     with inputs.hyprcontrib.packages.${pkgs.stdenv.hostPlatform.system}; [
@@ -483,7 +484,7 @@ in {
   };
   programs.hyprlock = {
     enable = true;
-    settings = {
+    settings = lib.mkIf (!look.framed) {
       general = {
         disable_loading_bar = true;
         hide_cursor = true;

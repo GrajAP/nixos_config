@@ -12,7 +12,7 @@ PanelWindow {
   focusable: true
   color: "transparent"
   anchors { top: true; left: true; right: true; bottom: true }
-  margins.right: 44
+  margins.right: Theme.barWidth
   exclusionMode: ExclusionMode.Ignore
 
   MouseArea {

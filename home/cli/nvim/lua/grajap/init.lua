@@ -57,6 +57,13 @@ vim.g.netrw_winsize = 25
 
 
 
+-- Written by home-manager on hosts whose theme is not Catppuccin.
+local palette = {}
+local palette_file = vim.fn.stdpath("config") .. "/palette.json"
+if vim.fn.filereadable(palette_file) == 1 then
+    palette.mocha = vim.json.decode(table.concat(vim.fn.readfile(palette_file), "\n"))
+end
+
 require("catppuccin").setup({
     flavour = "mocha", -- latte, frappe, macchiato, mocha
     background = { -- :h background
@@ -89,7 +96,7 @@ require("catppuccin").setup({
         operators = {},
         -- miscs = {}, -- Uncomment to turn off hard-coded styles
     },
-    color_overrides = {},
+    color_overrides = palette,
     custom_highlights = {},
     default_integrations = true,
     integrations = {

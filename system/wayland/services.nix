@@ -1,4 +1,15 @@
-{pkgs, ...}: {
+{
+  config,
+  lib,
+  pkgs,
+  ...
+}: let
+  # tuigreet only knows ANSI names. Stylix sets the console palette, where blue
+  # is the accent of the theme.
+  greeterTheme =
+    lib.optionalString (config.fleet.theme != "catppuccin-mocha")
+    " --theme 'container=black;border=darkgray;title=blue;text=white;greet=white;prompt=gray;input=white;time=blue;action=darkgray;button=blue'";
+in {
   security.pam.services.greetd = {
     enableGnomeKeyring = true;
     # Fingerprint and automatic login do not provide the password that
@@ -23,7 +34,7 @@
       useTextGreeter = true;
       settings = {
         default_session = {
-          command = "${pkgs.tuigreet}/bin/tuigreet --time --remember --asterisks --cmd '${pkgs.uwsm}/bin/uwsm start -e -D Hyprland hyprland.desktop'";
+          command = "${pkgs.tuigreet}/bin/tuigreet --time --remember --asterisks${greeterTheme} --cmd '${pkgs.uwsm}/bin/uwsm start -e -D Hyprland hyprland.desktop'";
           user = "greeter";
         };
       };

@@ -1,4 +1,8 @@
-{config, ...}: let
+{
+  config,
+  look,
+  ...
+}: let
   colors = config.lib.stylix.colors.withHashtag;
 
   roles = with colors; {
@@ -44,7 +48,8 @@
     ntpBarSolid = base02;
     ntpBarBorder = base03;
 
-    panel = base00;
+    # Framed: the browser chrome continues the bar.
+    panel = look.shell or base00;
     panelBorder = base03;
     divider = base02;
     grain = 0;

@@ -8,8 +8,12 @@ import qs
 PanelWindow {
     id: launcher
     required property var shell
-    visible: shell.launcherVisible
-    focusable: true
+    readonly property bool open: shell.launcherVisible
+    property real reveal: open ? 1 : 0
+    Behavior on reveal { enabled: Theme.framed; NumberAnimation { duration: Theme.motionPanel; easing.type: Easing.OutCubic } }
+    visible: open || reveal > 0
+    // Hand the keyboard back while the panel is still sliding away.
+    focusable: open || !visible
     color: "transparent"
     implicitWidth: 520
     implicitHeight: 560
@@ -124,8 +128,8 @@ PanelWindow {
         }
     ]
 
-    onVisibleChanged: {
-        if (visible) {
+    onOpenChanged: {
+        if (open) {
             search.text = "";
             appList.currentIndex = 0;
             appList.positionViewAtBeginning();
@@ -880,18 +884,28 @@ PanelWindow {
         }
     }
 
+    PanelSkin {
+        visible: Theme.framed
+        anchors.fill: launcherPanel
+        attachTop: true
+        transform: Translate { y: launcherSlide.y }
+    }
+
     Rectangle {
         id: launcherPanel
         width: 500
         height: 530
         anchors.top: parent.top
         anchors.horizontalCenter: parent.horizontalCenter
-        anchors.topMargin: 0
+        anchors.horizontalCenterOffset: Theme.framed ? (Theme.frameWidth - Theme.barWidth) / 2 : 0
+        anchors.topMargin: Theme.frameWidth
+        transform: Translate { id: launcherSlide; y: (launcher.reveal - 1) * (launcherPanel.height + Theme.frameRadius) }
         radius: Theme.radiusLg
-        color: Theme.panel
+        color: Theme.framed ? "transparent" : Theme.panel
         border.width: 0
         // Same top-flush treatment as the power menu: square top corners.
         Rectangle {
+            visible: !Theme.framed
             anchors { top: parent.top; left: parent.left; right: parent.right }
             height: parent.radius
             color: parent.color
@@ -902,9 +916,10 @@ PanelWindow {
             spacing: 10
             TextField {
                 id: search
+                Component.onCompleted: if (Theme.framed) leftPadding = 14
                 Layout.fillWidth: true
                 Layout.preferredHeight: 42
-                focus: launcher.visible
+                focus: launcher.open
                 placeholderText: "Run..."
                 color: Theme.text
                 font.family: Theme.font
@@ -923,7 +938,7 @@ PanelWindow {
                 onTextChanged: {
                     appList.currentIndex = 0;
                     appList.positionViewAtBeginning();
-                    if (launcher.visible && launcher.isClipboardMode(text.trim()) && shell && shell.refreshClipboard)
+                    if (launcher.open && launcher.isClipboardMode(text.trim()) && shell && shell.refreshClipboard)
                         shell.refreshClipboard();
                 }
                 onAccepted: {

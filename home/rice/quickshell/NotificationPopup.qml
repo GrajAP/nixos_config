@@ -15,25 +15,37 @@ import qs
 PanelWindow {
   id: notificationPopup
   required property var shell
-  visible: shell.notificationPopupVisible && shell.latestNotification !== null
+  readonly property bool open: shell.notificationPopupVisible && shell.latestNotification !== null
+  property real reveal: open ? 1 : 0
+  Behavior on reveal { enabled: Theme.framed; NumberAnimation { duration: Theme.motionPanel; easing.type: Easing.OutCubic } }
+  visible: open || reveal > 0
   color: "transparent"
   implicitWidth: 460
-  implicitHeight: notificationPopupCard.implicitHeight + 8
+  implicitHeight: notificationPopupCard.implicitHeight + (Theme.framed ? Theme.frameWidth + Theme.frameRadius : 8)
   anchors { top: true; right: true }
-  margins { top: 18; right: 52 }
+  margins { top: Theme.framed ? 0 : 18; right: Theme.framed ? Theme.barWidth : 52 }
   exclusionMode: ExclusionMode.Ignore
   WlrLayershell.layer: WlrLayer.Overlay
   WlrLayershell.namespace: "quickshell-notification-popup"
+  PanelSkin {
+    visible: Theme.framed
+    anchors.fill: notificationPopupCard
+    attachTop: true
+    attachRight: true
+    color: Theme.panel
+    transform: Translate { x: notificationSlide.x }
+  }
   Rectangle {
     id: notificationPopupCard
+    transform: Translate { id: notificationSlide; x: (1 - notificationPopup.reveal) * notificationPopup.width }
     readonly property bool critical: shell.notificationIsCritical(shell.latestNotification)
     readonly property color accentColor: shell.notificationAccent(shell.latestNotification)
-    anchors { top: parent.top; left: parent.left; right: parent.right; margins: 4 }
+    anchors { top: parent.top; left: parent.left; right: parent.right; margins: Theme.framed ? 0 : 4; topMargin: Theme.framed ? Theme.frameWidth : 4; leftMargin: Theme.framed ? Theme.frameRadius : 4 }
     implicitHeight: notificationPopupContent.implicitHeight + Theme.padLg * 2
     radius: Theme.radiusLg
-    color: critical ? shell.notificationTintedSurface(Theme.panel, Theme.danger, 0.16) : Theme.panel
+    color: Theme.framed ? "transparent" : critical ? shell.notificationTintedSurface(Theme.panel, Theme.danger, 0.16) : Theme.panel
     border.color: critical ? Theme.danger : Theme.border
-    border.width: critical ? 2 : 1
+    border.width: Theme.framed ? 0 : (critical ? 2 : 1)
     MouseArea {
       anchors.fill: parent
       cursorShape: Qt.PointingHandCursor

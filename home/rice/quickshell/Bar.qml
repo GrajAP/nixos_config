@@ -16,12 +16,13 @@ PanelWindow {
   id: bar
   required property var shell
   required property var modelData
+  readonly property int buttonRadius: Theme.framed ? 11 : 8
   screen: modelData
   visible: shell.barVisible && modelData.name === shell.primaryScreenName()
   color: Theme.background
-  implicitWidth: 44
+  implicitWidth: Theme.barWidth
   anchors { top: true; right: true; bottom: true }
-  exclusiveZone: visible ? 44 : 0
+  exclusiveZone: visible ? Theme.barWidth : 0
 
   MouseArea {
     anchors.fill: parent
@@ -31,10 +32,34 @@ PanelWindow {
   Item {
     anchors.fill: parent
     anchors.margins: 3
+    anchors.topMargin: Theme.framed ? Theme.frameWidth + 4 : 3
+    anchors.bottomMargin: Theme.framed ? Theme.frameWidth : 3
+
+    // Framed: the clock holds the middle of the bar, the next event sits below
+    // it and only when there is one.
+    Text {
+      id: centerClock
+      visible: Theme.framed
+      anchors.centerIn: parent
+      text: Qt.formatDateTime(clock.date, "HH\nmm")
+      color: shell.barWidgetText("calendar", Theme.text)
+      horizontalAlignment: Text.AlignHCenter
+      lineHeight: 0.92
+      font.family: Theme.fontSans
+      font.pixelSize: 17
+      font.weight: Font.DemiBold
+      MouseArea {
+        anchors.fill: parent
+        anchors.margins: -6
+        cursorShape: Qt.PointingHandCursor
+        onClicked: shell.toggleWidget("calendar")
+      }
+    }
 
     BarWorkspaceList {
       id: workspaceStack
       shell: bar.shell
+      z: 1
       anchors.top: parent.top
       anchors.left: parent.left
       anchors.right: parent.right
@@ -42,7 +67,7 @@ PanelWindow {
 
     Item {
       id: calendarBarRegion
-      anchors.top: workspaceStack.bottom
+      anchors.top: Theme.framed ? centerClock.bottom : workspaceStack.bottom
       anchors.left: parent.left
       anchors.right: parent.right
       anchors.bottom: barActionStack.top
@@ -52,10 +77,13 @@ PanelWindow {
 
     ColumnLayout {
       id: calendarBarStack
-      anchors.centerIn: parent
+      anchors.centerIn: Theme.framed ? undefined : parent
+      anchors.top: Theme.framed ? parent.top : undefined
+      anchors.horizontalCenter: Theme.framed ? parent.horizontalCenter : undefined
       width: 38
       spacing: 7
       visible: calendarBarRegion.height >= 56
+        && (!Theme.framed || agendaEventCard.nextEvent || agendaEventCard.todayCount > 0)
 
       Item {
         id: agendaEventCard
@@ -82,7 +110,9 @@ PanelWindow {
           }
           Text {
             Layout.fillWidth: true
-            text: shell.agendaEventPrimaryLabel(agendaEventCard.nextEvent)
+            text: Theme.framed && agendaEventCard.nextEvent && agendaEventCard.nextEvent.allDay
+              && agendaEventCard.nextEvent.date === shell.dateKey(clock.date)
+              ? "today" : shell.agendaEventPrimaryLabel(agendaEventCard.nextEvent)
             color: agendaEventCard.urgent ? Theme.danger : (agendaEventCard.nextEvent ? Theme.text : Theme.muted)
             font.family: Theme.fontMono
             font.pixelSize: 9
@@ -92,6 +122,7 @@ PanelWindow {
           }
           Row {
             Layout.alignment: Qt.AlignHCenter
+            visible: !Theme.framed || agendaEventCard.todayCount > 0
             spacing: 2
             Text {
               text: "󰄬"
@@ -126,21 +157,21 @@ PanelWindow {
       anchors.left: parent.left
       anchors.right: parent.right
       anchors.bottom: parent.bottom
-      spacing: 7
+      spacing: Theme.framed ? 0 : 7
 
     Rectangle {
       Layout.alignment: Qt.AlignHCenter
       Layout.preferredWidth: 34
       Layout.preferredHeight: 34
       id: trayToggle
-      radius: 8
+      radius: bar.buttonRadius
       color: shell.barWidgetBackground("tray")
       border.color: shell.barWidgetBorder("tray")
       border.width: 1
       Text {
         anchors.centerIn: parent
         text: "󰅁"
-        color: shell.barWidgetText("tray", Theme.text)
+        color: shell.barWidgetText("tray", Theme.barIcon)
         font.family: Theme.fontIcon
         font.pixelSize: 16
       }
@@ -158,7 +189,7 @@ PanelWindow {
       Layout.preferredHeight: 34
       id: kanataIcon
       visible: !shell.lean
-      radius: 8
+      radius: bar.buttonRadius
       color: {
         if (!shell.kanataKnown) return Theme.surface;
         return shell.kanataActive ? Theme.accent : "transparent";
@@ -190,20 +221,20 @@ PanelWindow {
       Layout.preferredWidth: 34
       Layout.preferredHeight: 34
       id: dndIcon
-      radius: 8
+      radius: bar.buttonRadius
       color: {
-        if (shell.dndEnabled) return Theme.accent;
+        if (shell.dndEnabled) return Theme.framed ? "transparent" : Theme.accent;
         return shell.cs2Running ? Theme.warning : "transparent";
       }
       border.color: {
-        if (shell.dndEnabled) return Theme.accent;
+        if (shell.dndEnabled) return Theme.framed ? "transparent" : Theme.accent;
         return shell.cs2Running ? Theme.warning : "transparent";
       }
       border.width: 1
       Text {
         anchors.centerIn: parent
         text: shell.notificationsSilenced ? "󰂛" : "󰂚"
-        color: shell.notificationsSilenced ? Theme.background : Theme.text
+        color: Theme.framed ? (shell.notificationsSilenced ? Theme.accent : Theme.barIcon) : (shell.notificationsSilenced ? Theme.background : Theme.barIcon)
         font.family: Theme.fontIcon
         font.pixelSize: 18
       }
@@ -231,7 +262,7 @@ PanelWindow {
       ToolTip.visible: false
       Rectangle {
         anchors.fill: parent
-        radius: 8
+        radius: bar.buttonRadius
         color: shell.barWidgetBackground("battery")
         border.color: shell.barWidgetBorder("battery")
         border.width: 1
@@ -249,14 +280,16 @@ PanelWindow {
           height: 10
           radius: 2.5
           color: "transparent"
-          border.color: Theme.border
+          border.color: Theme.framed ? Theme.barIcon : Theme.border
           border.width: 1.2
           Rectangle {
             x: 1.5
             y: 1.5
             height: parent.height - 3
             radius: 1.5
-            color: shell.batteryBarColor
+            // Framed: color only when there is something to notice.
+            color: Theme.framed && !shell.batteryCharging && shell.batteryCapacity > 30
+              ? Theme.barIcon : shell.batteryBarColor
             width: shell.batteryCapacity < 0
               ? 0
               : Math.max(0, (parent.width - 3) * Math.min(1, shell.batteryCapacity / 100))
@@ -270,7 +303,7 @@ PanelWindow {
           width: 1.5
           height: 5
           radius: 0.75
-          color: Theme.border
+          color: Theme.framed ? Theme.barIcon : Theme.border
         }
       }
       MouseArea {
@@ -295,12 +328,12 @@ PanelWindow {
       ToolTip.visible: false
       Rectangle {
         anchors.fill: parent
-        radius: 8
+        radius: bar.buttonRadius
         color: shell.barWidgetBackground("media")
         border.color: shell.barWidgetBorder("media")
         border.width: 1
       }
-      Text { anchors.centerIn: parent; text: ""; color: shell.barWidgetText("media", shell.mediaPlayer ? Theme.text : Theme.muted); font.family: Theme.fontIcon; font.pixelSize: 17 }
+      Text { anchors.centerIn: parent; text: ""; color: shell.barWidgetText("media", shell.mediaPlayer ? Theme.barIcon : Theme.muted); font.family: Theme.fontIcon; font.pixelSize: 17 }
       MouseArea {
         id: mediaMouse
         anchors.fill: parent
@@ -321,7 +354,7 @@ PanelWindow {
       id: audioButton
       Rectangle {
         anchors.fill: parent
-        radius: 8
+        radius: bar.buttonRadius
         color: shell.barWidgetBackground("audio")
         border.color: shell.barWidgetBorder("audio")
         border.width: 1
@@ -332,8 +365,8 @@ PanelWindow {
         text: Pipewire.defaultAudioSink && Pipewire.defaultAudioSink.audio
           ? (Pipewire.defaultAudioSink.audio.muted ? "󰝟" : "") : ""
         color: Pipewire.defaultAudioSink && Pipewire.defaultAudioSink.audio && Pipewire.defaultAudioSink.audio.muted
-          ? Theme.danger
-          : shell.barWidgetText("audio", Theme.text)
+          ? (Theme.framed ? shell.barWidgetText("audio", Theme.barIcon) : Theme.danger)
+          : shell.barWidgetText("audio", Theme.barIcon)
         font.family: Theme.fontIcon
         font.pixelSize: 16
       }
@@ -361,7 +394,7 @@ PanelWindow {
       id: nightLightButton
       Rectangle {
         anchors.fill: parent
-        radius: 8
+        radius: bar.buttonRadius
         color: shell.barWidgetBackground("nightlight")
         border.color: shell.barWidgetBorder("nightlight")
         border.width: 1
@@ -369,7 +402,7 @@ PanelWindow {
       Text {
         anchors.centerIn: parent
         text: "\udb81\udd94"
-        color: shell.barWidgetText("nightlight", Theme.text)
+        color: shell.barWidgetText("nightlight", Theme.barIcon)
         font.family: Theme.fontIcon
         font.pixelSize: 17
       }
@@ -393,7 +426,7 @@ PanelWindow {
       clip: true
       Rectangle {
         anchors.fill: parent
-        radius: 8
+        radius: bar.buttonRadius
         color: shell.barWidgetBackground("weather")
         border.color: shell.barWidgetBorder("weather")
         border.width: 1
@@ -409,7 +442,7 @@ PanelWindow {
           anchors.horizontalCenter: parent.horizontalCenter
           width: 18
           height: 15
-          readonly property color iconColor: shell.barWidgetText("weather", Theme.text)
+          readonly property color iconColor: shell.barWidgetText("weather", Theme.barIcon)
           readonly property string iconKind: shell.weatherIconKind()
           onIconColorChanged: requestPaint()
           onIconKindChanged: requestPaint()
@@ -474,7 +507,7 @@ PanelWindow {
           width: parent.width
           height: 13
           text: shell.weatherData && shell.weatherData.temperature !== null && shell.weatherData.temperature !== undefined ? Math.round(shell.weatherData.temperature) + "°" : "-"
-          color: shell.barWidgetText("weather", Theme.text)
+          color: shell.barWidgetText("weather", Theme.barIcon)
           font.family: Theme.fontSans
           font.pixelSize: 10
           font.bold: true
@@ -505,7 +538,7 @@ PanelWindow {
       implicitHeight: 34
       Rectangle {
         anchors.fill: parent
-        radius: 8
+        radius: bar.buttonRadius
         color: shell.alarmRinging ? Theme.warning : (shell.breakPhase === "break" ? Theme.success : shell.barWidgetBackground("shutdown"))
         border.color: shell.alarmRinging ? Theme.warning : (shell.breakPhase === "break" ? Theme.success : shell.barWidgetBorder("shutdown"))
         border.width: 1
@@ -514,7 +547,7 @@ PanelWindow {
         id: shutdownIcon
         anchors.centerIn: parent
         text: shell.breakActive ? "\udb80\udd76" : (shell.alarmPendingTarget.length > 0 || shell.alarmRinging ? "\udb80\udc20" : "\udb81\udc25")
-        color: shell.alarmRinging || shell.breakPhase === "break" ? Theme.background : shell.barWidgetText("shutdown", Theme.text)
+        color: shell.alarmRinging || shell.breakPhase === "break" ? Theme.background : shell.barWidgetText("shutdown", Theme.barIcon)
         font.family: Theme.fontIcon
         font.pixelSize: 17
 
@@ -540,13 +573,14 @@ PanelWindow {
     Item {
       Layout.alignment: Qt.AlignHCenter
       id: clockButton
+      visible: !Theme.framed
       Layout.preferredWidth: 34
       Layout.preferredHeight: 34
       implicitWidth: 34
       implicitHeight: 34
       Rectangle {
         anchors.fill: parent
-        radius: 8
+        radius: bar.buttonRadius
         color: shell.barWidgetBackground("calendar")
         border.color: shell.barWidgetBorder("calendar")
         border.width: 1
@@ -554,7 +588,7 @@ PanelWindow {
       Text {
         anchors.fill: parent
         text: Qt.formatDateTime(clock.date, "HH\nmm")
-        color: shell.barWidgetText("calendar", Theme.text)
+        color: shell.barWidgetText("calendar", Theme.barIcon)
         horizontalAlignment: Text.AlignHCenter
         verticalAlignment: Text.AlignVCenter
         lineHeight: 0.82

@@ -6,8 +6,11 @@
   calendarHeader,
   fleet,
   lean,
+  look,
   ...
 }: let
+  inherit (look) framed;
+  colors = config.lib.stylix.colors.withHashtag;
   calendarPython = pkgs.python3.withPackages (pythonPackages: [
     pythonPackages.icalendar
     pythonPackages.recurring-ical-events
@@ -272,18 +275,34 @@
     import QtQuick
 
     QtObject {
-      readonly property color background: "${config.lib.stylix.colors.withHashtag.base00}"
+      readonly property color background: "${look.shell or colors.base00}"
       readonly property color panel: background
-      readonly property color surface: "${config.lib.stylix.colors.withHashtag.base02}"
-      readonly property color surfaceAlt: "${config.lib.stylix.colors.withHashtag.base01}"
-      readonly property color border: "${config.lib.stylix.colors.withHashtag.base03}"
-      readonly property color text: "${config.lib.stylix.colors.withHashtag.base05}"
-      readonly property color muted: "${config.lib.stylix.colors.withHashtag.base04}"
-      readonly property color accent: "${config.lib.stylix.colors.withHashtag.base0D}"
+      readonly property color surface: "${
+      if framed
+      then colors.base01
+      else colors.base02
+    }"
+      readonly property color surfaceAlt: "${colors.base01}"
+      readonly property color border: "${
+      if framed
+      then colors.base02
+      else colors.base03
+    }"
+      readonly property color text: "${colors.base05}"
+      readonly property color muted: "${colors.base04}"
+      readonly property color accent: "${colors.base0D}"
       readonly property color accentSoft: Qt.rgba(accent.r, accent.g, accent.b, 0.16)
-      readonly property color danger: "${config.lib.stylix.colors.withHashtag.base08}"
-      readonly property color success: "${config.lib.stylix.colors.withHashtag.base0B}"
-      readonly property color warning: "${config.lib.stylix.colors.withHashtag.base0A}"
+      readonly property color danger: "${colors.base08}"
+      readonly property color success: "${colors.base0B}"
+      readonly property color warning: "${colors.base0A}"
+
+      // Framed look: the bar continues as a frame around the screen and panels
+      // are attached to it. Off means floating panels with a border.
+      readonly property bool framed: ${lib.boolToString framed}
+      readonly property int barWidth: 44
+      readonly property int frameWidth: framed ? 8 : 0
+      readonly property int frameRadius: framed ? 20 : 0
+      readonly property color barIcon: framed ? muted : text
 
       readonly property int radiusXs: 7
       readonly property int radiusSm: 9
@@ -306,9 +325,9 @@
       readonly property int motionModal: 300
 
       readonly property string fontSans: "Lexend"
-      readonly property string fontMono: "Maple Mono NF"
+      readonly property string fontMono: framed ? fontSans : "Maple Mono NF"
       readonly property string fontIcon: "JetBrainsMono Nerd Font"
-      readonly property string font: fontIcon
+      readonly property string font: framed ? fontSans : fontIcon
     }
   '';
   qmldirConfig = pkgs.writeText "qmldir" ''
@@ -331,7 +350,9 @@
     MediaWidget 1.0 MediaWidget.qml
     NightLightWidget 1.0 NightLightWidget.qml
     NotificationCenter 1.0 NotificationCenter.qml
+    PanelSkin 1.0 PanelSkin.qml
     PowerMenuWindow 1.0 PowerMenuWindow.qml
+    ScreenFrame 1.0 ScreenFrame.qml
     ShutdownWidget 1.0 ShutdownWidget.qml
     ToolsWidget 1.0 ToolsWidget.qml
     TrayWidget 1.0 TrayWidget.qml
@@ -340,13 +361,13 @@
   codexIcon = pkgs.writeText "codex.svg" (
     builtins.replaceStrings
     ["fill=\"#fff\"" "fill=\"url(#codex-gradient)\""]
-    ["fill=\"none\"" "fill=\"${config.lib.stylix.colors.withHashtag.base05}\""]
+    ["fill=\"none\"" "fill=\"${colors.base05}\""]
     (builtins.readFile ./assets/codex.svg)
   );
   codexIconAccent = pkgs.writeText "codex-accent.svg" (
     builtins.replaceStrings
     ["fill=\"#fff\"" "fill=\"url(#codex-gradient)\""]
-    ["fill=\"none\"" "fill=\"${config.lib.stylix.colors.withHashtag.base0D}\""]
+    ["fill=\"none\"" "fill=\"${colors.base0D}\""]
     (builtins.readFile ./assets/codex.svg)
   );
   quickshellAssets = pkgs.linkFarm "quickshell-assets" [
@@ -437,6 +458,14 @@
       path = ./NotificationCenter.qml;
     }
     {
+      name = "PanelSkin.qml";
+      path = ./PanelSkin.qml;
+    }
+    {
+      name = "ScreenFrame.qml";
+      path = ./ScreenFrame.qml;
+    }
+    {
       name = "PowerMenuWindow.qml";
       path = ./PowerMenuWindow.qml;
     }
@@ -507,6 +536,8 @@ in {
     "quickshell/MediaWidget.qml".source = mediaWidgetConfig;
     "quickshell/NightLightWidget.qml".source = ./NightLightWidget.qml;
     "quickshell/NotificationCenter.qml".source = ./NotificationCenter.qml;
+    "quickshell/PanelSkin.qml".source = ./PanelSkin.qml;
+    "quickshell/ScreenFrame.qml".source = ./ScreenFrame.qml;
     "quickshell/PowerMenuWindow.qml".source = ./PowerMenuWindow.qml;
     "quickshell/ShutdownWidget.qml".source = ./ShutdownWidget.qml;
     "quickshell/ToolsWidget.qml".source = ./ToolsWidget.qml;

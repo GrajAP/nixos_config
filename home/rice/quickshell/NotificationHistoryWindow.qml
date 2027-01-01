@@ -15,11 +15,15 @@ import qs
 PanelWindow {
   id: notificationHistoryWindow
   required property var shell
-  visible: shell.notificationHistoryVisible
-  focusable: true
+  property real reveal: shell.notificationHistoryVisible ? 1 : 0
+  Behavior on reveal { enabled: Theme.framed; NumberAnimation { duration: Theme.motionPanel; easing.type: Easing.OutCubic } }
+  visible: shell.notificationHistoryVisible || reveal > 0
+  focusable: shell.notificationHistoryVisible || !visible
   color: "transparent"
   anchors { top: true; left: true; right: true; bottom: true }
   exclusionMode: ExclusionMode.Ignore
+  // Framed: the surface ends at the bar, so the panel slides out from behind it.
+  margins.right: Theme.framed ? Theme.barWidth : 0
   WlrLayershell.layer: WlrLayer.Overlay
   WlrLayershell.namespace: "quickshell-notification-history"
 
@@ -32,18 +36,28 @@ PanelWindow {
     }
   }
 
+  PanelSkin {
+    visible: Theme.framed
+    anchors.fill: notificationPanel
+    attachTop: true
+    attachRight: true
+    attachBottom: true
+    transform: Translate { x: historySlide.x }
+  }
+
   Rectangle {
     id: notificationPanel
-    width: Math.min(560, parent.width - 20)
+    width: Math.min(Theme.framed ? 440 : 560, parent.width - 20)
+    transform: Translate { id: historySlide; x: (1 - notificationHistoryWindow.reveal) * (notificationPanel.width + Theme.frameRadius) }
     anchors {
       top: parent.top
       right: parent.right
       bottom: parent.bottom
-      topMargin: 18
-      rightMargin: 54
-      bottomMargin: 18
+      topMargin: Theme.framed ? Theme.frameWidth : 18
+      rightMargin: Theme.framed ? 0 : 54
+      bottomMargin: Theme.framed ? Theme.frameWidth : 18
     }
-    radius: Theme.radiusXl; color: Theme.panel; border.color: Theme.border; border.width: 1
+    radius: Theme.radiusXl; color: Theme.framed ? "transparent" : Theme.panel; border.color: Theme.border; border.width: Theme.framed ? 0 : 1
     ColumnLayout {
       anchors.fill: parent; anchors.margins: Theme.padLg; spacing: Theme.gapMd
       RowLayout {

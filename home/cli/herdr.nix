@@ -1,9 +1,12 @@
 {
   config,
   lib,
+  look,
   pkgs,
   ...
-}: {
+}: let
+  colors = config.lib.stylix.colors.withHashtag;
+in {
   home.packages = [pkgs.herdr];
 
   xdg.configFile."herdr/config.toml".text = ''
@@ -14,12 +17,30 @@
     auto_switch = false
 
     [theme.custom]
-    accent = "${config.lib.stylix.colors.withHashtag.base0D}"
-    blue = "${config.lib.stylix.colors.withHashtag.base0D}"
-    green = "${config.lib.stylix.colors.withHashtag.base0B}"
-    red = "${config.lib.stylix.colors.withHashtag.base08}"
-    yellow = "${config.lib.stylix.colors.withHashtag.base0A}"
-
+    accent = "${colors.base0D}"
+    blue = "${
+      if look.framed
+      then colors.base09
+      else colors.base0D
+    }"
+    green = "${colors.base0B}"
+    red = "${colors.base08}"
+    yellow = "${colors.base0A}"
+    ${lib.optionalString look.framed ''
+      panel_bg = "${look.shell}"
+      active_row_bg = "${colors.base01}"
+      selection_bg = "${colors.base02}"
+      surface0 = "${colors.base01}"
+      surface1 = "${colors.base02}"
+      surface_dim = "${colors.base00}"
+      overlay0 = "${colors.base03}"
+      overlay1 = "${colors.base04}"
+      text = "${colors.base05}"
+      subtext0 = "${colors.base04}"
+      mauve = "${colors.base0E}"
+      teal = "${colors.base0C}"
+      peach = "${colors.base0D}"
+    ''}
     [terminal]
     default_shell = "${lib.getExe pkgs.zsh}"
     shell_mode = "non_login"
@@ -68,7 +89,7 @@
     navigate_pane_right = "l"
 
     [ui]
-    accent = "${config.lib.stylix.colors.withHashtag.base0D}"
+    accent = "${colors.base0D}"
     mouse_capture = true
     copy_on_select = true
     pane_borders = true
