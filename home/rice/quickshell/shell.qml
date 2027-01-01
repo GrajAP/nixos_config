@@ -978,7 +978,8 @@ ShellRoot {
     if (value.includes("dolphin")) return "system-file-manager";
     if (value.includes("org.gnome.nautilus")) return "org.gnome.Nautilus";
     if (value.includes("nemo")) return "nemo";
-    return "application-x-executable";
+    const entry = DesktopEntries.heuristicLookup(String((client && client.className) || ""));
+    return entry && entry.icon ? entry.icon : "application-x-executable";
   }
   function appIconSourceForClient(client) {
     return Quickshell.iconPath(root.appThemeIconForClient(client), "application-x-executable");
@@ -1005,8 +1006,14 @@ ShellRoot {
     if (value.includes("org.gnome.nautilus") || value.includes("dolphin") || value.includes("nemo")) return "#06b6d4";
     return Theme.surfaceAlt;
   }
+  // Framed: one icon per app, so a second window never hides another app.
+  function workspaceBarClients(workspaceId) {
+    const clients = root.workspaceClientsById[String(workspaceId)] || [];
+    if (!Theme.framed) return clients;
+    return clients.filter((client, index) => clients.findIndex(other => other.className === client.className) === index);
+  }
   function workspaceClientList(workspaceId, limit) {
-    return (root.workspaceClientsById[String(workspaceId)] || []).slice(0, limit);
+    return root.workspaceBarClients(workspaceId).slice(0, limit);
   }
   function workspaceClientIcons(workspaceId, limit) {
     const clients = root.workspaceClientsById[String(workspaceId)] || [];
@@ -1058,17 +1065,26 @@ ShellRoot {
     const name = root.workspaceDispatchName(workspaceId);
     return name.indexOf("special:") === 0 ? name.slice(8) : name;
   }
-  function workspaceCellHeight(workspaceId) {
-    const clients = root.workspaceClientsById[String(workspaceId)] || [];
+  // Keys from home/rice/hyprland/keybinds.nix.
+  function workspaceKeyLabel(workspaceId) {
+    if (!root.workspaceIsSpecial(workspaceId)) return String(Number(workspaceId) % 10);
+    const name = root.specialWorkspaceName(workspaceId);
+    return ({ social: "A", tools: "W", scratchpad: "Z", obs: "O" })[name] || name.charAt(0).toUpperCase();
+  }
+  function workspaceCellHeight(workspaceId, limit) {
+    const clients = root.workspaceBarClients(workspaceId);
+    if (Theme.framed) {
+      if (clients.length === 0) return 20;
+      return 24 + Math.min(clients.length, limit) * 28 + (clients.length > limit ? 18 : 0);
+    }
     if (clients.length === 0) return 34;
     return Math.min(220, 24 + Math.min(clients.length, 5) * 30 + (clients.length > 5 ? 26 : 0));
   }
-  function workspaceIdAtY(y) {
+  function workspaceIdAtY(y, limit, spacing) {
     const workspaces = root.workspaceEntries;
-    const spacing = 7;
     let top = 0;
     for (const workspace of workspaces) {
-      const cellHeight = root.workspaceCellHeight(workspace.id);
+      const cellHeight = root.workspaceCellHeight(workspace.id, limit);
       if (y >= top && y <= top + cellHeight)
         return workspace.id;
       top += cellHeight + spacing;

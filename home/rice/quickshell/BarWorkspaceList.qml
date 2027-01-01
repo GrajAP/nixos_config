@@ -8,45 +8,38 @@ import qs
 ColumnLayout {
   id: workspaceStack
   required property var shell
-  // Framed: dots that open into the app icons under the pointer. The delays
-  // keep the list still while the pointer only passes by.
-  property bool expanded: !Theme.framed
-
-  spacing: 7
-
-  HoverHandler {
-    id: stackHover
-    margin: 8
-    enabled: Theme.framed
-    onHoveredChanged: expandTimer.restart()
+  // Framed: space down to the clock. Crowded workspaces show fewer icons
+  // before the list would run into it.
+  property real available: 0
+  readonly property int iconLimit: {
+    if (!Theme.framed) return 5;
+    for (const limit of [5, 3, 2])
+      if (listHeight(limit) <= available) return limit;
+    return 1;
   }
-  Timer {
-    id: expandTimer
-    interval: stackHover.hovered ? 140 : 260
-    onTriggered: {
-      if (stackHover.hovered || !workspaceStack.shell.workspaceDragClient)
-        workspaceStack.expanded = stackHover.hovered;
-      else
-        restart();
-    }
+  function listHeight(limit) {
+    return shell.workspaceEntries.reduce((sum, workspace) => sum + shell.workspaceCellHeight(workspace.id, limit) + spacing, 0);
   }
+
+  spacing: Theme.framed ? 4 : 7
 
   Repeater {
     model: shell.workspaceEntries
     Rectangle {
       id: workspaceCell
       required property var modelData
-      readonly property var clients: shell.workspaceClientList(modelData.id, 5)
+      readonly property var clients: shell.workspaceClientList(modelData.id, workspaceStack.iconLimit)
       readonly property bool dragTarget: shell.workspaceDragTarget === modelData.id
-      readonly property bool active: Hyprland.focusedWorkspace && Hyprland.focusedWorkspace.id === modelData.id
+      readonly property bool active: Theme.framed && WorkspaceState.shownSpecial !== ""
+        ? WorkspaceState.shownSpecial === modelData.name
+        : Hyprland.focusedWorkspace && Hyprland.focusedWorkspace.id === modelData.id
       readonly property bool dropActive: dragTarget && shell.workspaceDragClient !== null
 
       Layout.fillWidth: true
-      implicitHeight: workspaceStack.expanded ? shell.workspaceCellHeight(modelData.id) : (active ? 30 : 12)
-      clip: Theme.framed
-      radius: 18
-      color: !workspaceStack.expanded ? "transparent" : dragTarget ? Theme.accentSoft : (active ? Qt.rgba(Theme.accent.r, Theme.accent.g, Theme.accent.b, 0.22) : Qt.rgba(Theme.text.r, Theme.text.g, Theme.text.b, clients.length > 0 ? 0.08 : 0.02))
-      border.color: workspaceStack.expanded && (dragTarget || active) ? Theme.accent : "transparent"
+      implicitHeight: shell.workspaceCellHeight(modelData.id, workspaceStack.iconLimit)
+      radius: Theme.framed ? 12 : 18
+      color: dragTarget ? Theme.accentSoft : (active ? Qt.rgba(Theme.accent.r, Theme.accent.g, Theme.accent.b, 0.22) : Qt.rgba(Theme.text.r, Theme.text.g, Theme.text.b, clients.length > 0 ? (Theme.framed ? 0.05 : 0.08) : (Theme.framed ? 0 : 0.02)))
+      border.color: dragTarget || (active && !Theme.framed) ? Theme.accent : "transparent"
       border.width: 1
       scale: dragTarget ? 1.06 : 1
 
@@ -94,11 +87,12 @@ ColumnLayout {
       }
 
       Column {
-        visible: opacity > 0 && workspaceCell.clients.length > 0
-        opacity: workspaceStack.expanded ? 1 : 0
-        Behavior on opacity { enabled: Theme.framed; NumberAnimation { duration: Theme.motionFast } }
-        anchors.centerIn: parent
-        spacing: 6
+        visible: workspaceCell.clients.length > 0
+        anchors.centerIn: Theme.framed ? undefined : parent
+        anchors.horizontalCenter: Theme.framed ? parent.horizontalCenter : undefined
+        anchors.top: Theme.framed ? parent.top : undefined
+        anchors.topMargin: 20
+        spacing: Theme.framed ? 2 : 6
 
         Repeater {
           model: workspaceCell.clients
@@ -108,8 +102,8 @@ ColumnLayout {
             property real pressStackY: 0
             property bool draggingWorkspaceClient: false
 
-            width: 30
-            height: 30
+            width: Theme.framed ? 26 : 30
+            height: width
             scale: draggingWorkspaceClient ? 1.10 : (clientMouse.containsMouse ? 1.06 : 1)
             opacity: draggingWorkspaceClient ? 0.82 : 1
 
@@ -117,17 +111,15 @@ ColumnLayout {
             Behavior on opacity { NumberAnimation { duration: 120; easing.type: Easing.OutCubic } }
 
             Rectangle {
-              anchors.centerIn: parent
-              width: 30
-              height: 30
-              radius: 15
+              anchors.fill: parent
+              radius: width / 2
               color: clientMouse.containsMouse || clientBubble.draggingWorkspaceClient ? Qt.rgba(Theme.text.r, Theme.text.g, Theme.text.b, 0.08) : "transparent"
               border.color: clientMouse.containsMouse || clientBubble.draggingWorkspaceClient ? Theme.border : "transparent"
               border.width: 1
             }
             IconImage {
               anchors.centerIn: parent
-              implicitSize: shell.appIconSizeForClient(clientBubble.modelData, 24)
+              implicitSize: shell.appIconSizeForClient(clientBubble.modelData, Theme.framed ? 22 : 24)
               source: shell.appIconSourceForClient(clientBubble.modelData)
             }
             MouseArea {
@@ -155,12 +147,12 @@ ColumnLayout {
                 if (!clientBubble.draggingWorkspaceClient && Math.abs(point.y - clientBubble.pressStackY) < 8) return;
                 clientBubble.draggingWorkspaceClient = true;
                 shell.workspaceDragClient = clientBubble.modelData;
-                shell.workspaceDragTarget = shell.workspaceIdAtY(point.y);
+                shell.workspaceDragTarget = shell.workspaceIdAtY(point.y, workspaceStack.iconLimit, workspaceStack.spacing);
               }
               onReleased: mouse => {
                 if (mouse.button !== Qt.LeftButton) return;
                 const point = mapToItem(workspaceStack, mouse.x, mouse.y);
-                const target = shell.workspaceIdAtY(point.y);
+                const target = shell.workspaceIdAtY(point.y, workspaceStack.iconLimit, workspaceStack.spacing);
                 if (clientBubble.draggingWorkspaceClient) {
                   if (target !== 0)
                     shell.moveWorkspaceClient(clientBubble.modelData, target);
@@ -181,16 +173,16 @@ ColumnLayout {
         }
 
         Rectangle {
-          visible: (shell.workspaceClientsById[String(workspaceCell.modelData.id)] || []).length > workspaceCell.clients.length
-          width: 28
-          height: 20
-          radius: 10
+          visible: shell.workspaceBarClients(workspaceCell.modelData.id).length > workspaceCell.clients.length
+          width: Theme.framed ? 26 : 28
+          height: Theme.framed ? 16 : 20
+          radius: height / 2
           color: Qt.rgba(Theme.text.r, Theme.text.g, Theme.text.b, 0.08)
           border.color: Theme.border
           border.width: 1
           Text {
             anchors.centerIn: parent
-            text: "+" + ((shell.workspaceClientsById[String(workspaceCell.modelData.id)] || []).length - workspaceCell.clients.length)
+            text: "+" + (shell.workspaceBarClients(workspaceCell.modelData.id).length - workspaceCell.clients.length)
             color: Theme.accent
             font.family: Theme.fontSans
             font.pixelSize: 10
@@ -199,16 +191,28 @@ ColumnLayout {
         }
       }
 
+      // The key that opens the workspace: Alt and this digit, or Alt and the
+      // letter for the special ones.
+      Text {
+        visible: Theme.framed
+        anchors.horizontalCenter: parent.horizontalCenter
+        anchors.top: parent.top
+        anchors.topMargin: workspaceCell.clients.length > 0 ? 4 : (parent.height - height) / 2
+        text: shell.workspaceKeyLabel(workspaceCell.modelData.id)
+        color: workspaceCell.active ? Theme.accent : Theme.muted
+        opacity: workspaceCell.active || workspaceCell.clients.length > 0 ? 1 : 0.5
+        font.family: Theme.fontSans
+        font.pixelSize: 11
+        font.weight: Font.DemiBold
+      }
+
       Rectangle {
-        visible: !workspaceStack.expanded || workspaceCell.clients.length === 0
+        visible: !Theme.framed && workspaceCell.clients.length === 0
         anchors.centerIn: parent
-        width: Theme.framed ? 8 : 7
-        height: !workspaceStack.expanded && workspaceCell.active ? 28 : width
+        width: 7
+        height: 7
         radius: 4
-        color: workspaceCell.active ? Theme.accent
-          : !workspaceStack.expanded && workspaceCell.clients.length > 0 ? Theme.muted
-          : Qt.rgba(Theme.text.r, Theme.text.g, Theme.text.b, 0.28)
-        Behavior on height { enabled: Theme.framed; NumberAnimation { duration: Theme.motionMedium; easing.type: Easing.OutCubic } }
+        color: workspaceCell.active ? Theme.accent : Qt.rgba(Theme.text.r, Theme.text.g, Theme.text.b, 0.28)
       }
     }
   }

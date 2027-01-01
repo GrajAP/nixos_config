@@ -1,0 +1,67 @@
+/* Messenger and Facebook take every color from these variables. */
+:root,
+.__fb-dark-mode,
+.__fb-light-mode {
+  color-scheme: dark !important;
+  --accent: @peach@ !important;
+  --always-dark-overlay: rgba(0, 0, 0, 0.4) !important;
+  --background-deemphasized: @surface0@ !important;
+  --base-blue: @peach@ !important;
+  --blue-link: @blue@ !important;
+  --card-background: @base@ !important;
+  --card-background-flat: @base@ !important;
+  --chat-composer-input-background-color: @surface0@ !important;
+  --chat-incoming-message-bubble-background-color: @surface1@ !important;
+  --chat-outgoing-message-bubble-background-color: @surface2@ !important;
+  --comment-background: @surface0@ !important;
+  --comment-footer-background: @base@ !important;
+  --disabled-button-background: @surface0@ !important;
+  --disabled-button-text: @overlay1@ !important;
+  --disabled-text: @overlay1@ !important;
+  --divider: @surface0@ !important;
+  --focus-ring-blue: @peach@ !important;
+  --highlight-bg: @surface1@ !important;
+  --hosted-view-selected-state: @surface1@ !important;
+  --hover-overlay: @text@14 !important;
+  --input-background: @surface0@ !important;
+  --input-border-color: @surface1@ !important;
+  --media-inner-border: @text@14 !important;
+  --messenger-card-background: @base@ !important;
+  --messenger-reply-background: @surface0@ !important;
+  --mwp-header-background-color: @base@ !important;
+  --mwp-message-row-background: @base@ !important;
+  --nav-bar-background: @mantle@ !important;
+  --negative: @red@ !important;
+  --new-notification-background: @surface0@ !important;
+  --notification-badge: @red@ !important;
+  --overlay-alpha-80: @mantle@cc !important;
+  --placeholder-icon: @overlay2@ !important;
+  --placeholder-text: @overlay2@ !important;
+  --popover-background: @surface0@ !important;
+  --positive: @green@ !important;
+  --press-overlay: @text@1f !important;
+  --primary-button-background: @peach@ !important;
+  --primary-button-icon: @mantle@ !important;
+  --primary-button-text: @mantle@ !important;
+  --primary-deemphasized-button-background: @peach@26 !important;
+  --primary-deemphasized-button-text: @peach@ !important;
+  --primary-icon: @text@ !important;
+  --primary-text: @text@ !important;
+  --scroll-thumb: @surface2@ !important;
+  --secondary-button-background: @surface1@ !important;
+  --secondary-button-background-floating: @surface1@ !important;
+  --secondary-button-text: @text@ !important;
+  --secondary-icon: @subtext0@ !important;
+  --secondary-text: @subtext0@ !important;
+  --surface-background: @mantle@ !important;
+  --toast-background: @surface1@ !important;
+  --toggle-active-background: @peach@26 !important;
+  --toggle-active-icon: @peach@ !important;
+  --toggle-active-text: @peach@ !important;
+  --wash: @surface0@ !important;
+  --web-wash: @mantle@ !important;
+}
+
+::selection {
+  background: @peach@4d;
+}

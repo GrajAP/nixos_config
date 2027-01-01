@@ -4,7 +4,8 @@ import os
 import struct
 import sys
 
-def patch_asar(asar_path):
+def patch_asar(asar_path, edit):
+    """Rewrite the archive after `edit(files)` changed the file contents."""
     print(f"[ferdium-patch-asar] Reading ASAR archive from {asar_path}...")
     with open(asar_path, 'rb') as f:
         f.read(4) # p1 (pickle payload size for sizePickle)
@@ -30,6 +31,46 @@ def patch_asar(asar_path):
 
     print(f"[ferdium-patch-asar] Read {len(files_data)} packed files.")
 
+    edit(files_data)
+
+    # Reconstruct ASAR
+    payload = bytearray()
+    current_offset = 0
+    def update_node(node, path=''):
+        nonlocal current_offset
+        if 'files' in node:
+            for k, v in node['files'].items():
+                update_node(v, (path + '/' + k) if path else k)
+        else:
+            if not node.get('unpacked'):
+                data = files_data[path]
+                node['offset'] = str(current_offset)
+                node['size'] = len(data)
+                payload.extend(data)
+                current_offset += len(data)
+    update_node(header)
+
+    header_json = json.dumps(header, separators=(',', ':')).encode('utf-8')
+    header_str_len = len(header_json)
+    pad_len = (4 - (header_str_len % 4)) % 4
+    padded_str_bytes = header_json + (b'\x00' * pad_len)
+
+    header_pickle_payload_size = len(padded_str_bytes) + 4
+    size_pickle_payload = header_pickle_payload_size + 4
+
+    tmp_out = asar_path + '.patched.tmp'
+    with open(tmp_out, 'wb') as out_f:
+        out_f.write(struct.pack('<I', 4))
+        out_f.write(struct.pack('<I', size_pickle_payload))
+        out_f.write(struct.pack('<I', header_pickle_payload_size))
+        out_f.write(struct.pack('<I', header_str_len))
+        out_f.write(padded_str_bytes)
+        out_f.write(payload)
+
+    os.replace(tmp_out, asar_path)
+    print(f"[ferdium-patch-asar] Successfully patched {asar_path} (new size: {os.path.getsize(asar_path)} bytes).")
+
+def fix_calls(files_data):
     # 1. Patch config.js: Add about: to ALLOWED_PROTOCOLS so isValidExternalURL('about:blank') returns true
     cfg = files_data['config.js'].decode('utf-8')
     assert 'const Je=["https:","http:","ftp:","ferdium:"];' in cfg, "config.js signature not found"
@@ -75,45 +116,26 @@ def patch_asar(asar_path):
     files_data['webview/recipe.js'] = rec.encode('utf-8')
     print("[ferdium-patch-asar] 4. webview/recipe.js: injected windowOpenShim with native WindowProxy support.")
 
-    # Reconstruct ASAR
-    payload = bytearray()
-    current_offset = 0
-    def update_node(node, path=''):
-        nonlocal current_offset
-        if 'files' in node:
-            for k, v in node['files'].items():
-                update_node(v, (path + '/' + k) if path else k)
-        else:
-            if not node.get('unpacked'):
-                data = files_data[path]
-                node['offset'] = str(current_offset)
-                node['size'] = len(data)
-                payload.extend(data)
-                current_offset += len(data)
-    update_node(header)
 
-    header_json = json.dumps(header, separators=(',', ':')).encode('utf-8')
-    header_str_len = len(header_json)
-    pad_len = (4 - (header_str_len % 4)) % 4
-    padded_str_bytes = header_json + (b'\x00' * pad_len)
+def replace_colors(replacements):
+    """`replacements` maps a file to its [old, new] pairs, each has to match."""
+    def edit(files_data):
+        for path, pairs in replacements.items():
+            text = files_data[path].decode('utf-8')
+            for old, new in pairs:
+                assert old in text, f"{old} not found in {path}"
+                text = text.replace(old, new)
+            files_data[path] = text.encode('utf-8')
+            print(f"[ferdium-patch-asar] {path}: {len(pairs)} colors replaced.")
+    return edit
 
-    header_pickle_payload_size = len(padded_str_bytes) + 4
-    size_pickle_payload = header_pickle_payload_size + 4
-
-    tmp_out = asar_path + '.patched.tmp'
-    with open(tmp_out, 'wb') as out_f:
-        out_f.write(struct.pack('<I', 4))
-        out_f.write(struct.pack('<I', size_pickle_payload))
-        out_f.write(struct.pack('<I', header_pickle_payload_size))
-        out_f.write(struct.pack('<I', header_str_len))
-        out_f.write(padded_str_bytes)
-        out_f.write(payload)
-
-    os.replace(tmp_out, asar_path)
-    print(f"[ferdium-patch-asar] Successfully patched {asar_path} (new size: {os.path.getsize(asar_path)} bytes).")
 
 if __name__ == '__main__':
-    if len(sys.argv) != 2:
-        print(f"Usage: {sys.argv[0]} <path/to/app.asar>", file=sys.stderr)
+    if len(sys.argv) not in (2, 3):
+        print(f"Usage: {sys.argv[0]} <path/to/app.asar> [replacements.json]", file=sys.stderr)
         sys.exit(1)
-    patch_asar(sys.argv[1])
+    if len(sys.argv) == 3:
+        with open(sys.argv[2], encoding='utf-8') as f:
+            patch_asar(sys.argv[1], replace_colors(json.load(f)))
+    else:
+        patch_asar(sys.argv[1], fix_calls)

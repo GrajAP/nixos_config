@@ -1,0 +1,37 @@
+/* YouTube serves its color variables under hashed names, which the Catppuccin
+   port cannot override. This paints the surfaces directly. */
+html[dark],
+html[dark] ytd-app,
+html[dark] ytd-masthead,
+html[dark] #guide-content.ytd-app,
+html[dark] ytd-mini-guide-renderer,
+html[dark] ytd-mini-guide-entry-renderer {
+  background: @base@ !important;
+}
+html[dark] ytd-masthead #background.ytd-masthead,
+html[dark] ytd-feed-filter-chip-bar-renderer #chips-wrapper,
+html[dark] #frosted-glass.ytd-app {
+  background: @base@f2 !important;
+}
+html[dark] ytd-menu-popup-renderer,
+html[dark] ytd-multi-page-menu-renderer,
+html[dark] tp-yt-paper-dialog,
+html[dark] .ytContextualSheetLayoutHost,
+html[dark] .ytSearchboxComponentSuggestionsContainer {
+  background: @surface0@ !important;
+}
+html[dark] .ytSearchboxComponentInputBox,
+html[dark] .ytSearchboxComponentSearchButton {
+  background: @surface0@ !important;
+  border-color: @surface1@ !important;
+}
+html[dark] .ytp-play-progress,
+html[dark] .ytp-swatch-background-color,
+html[dark] .ytThumbnailOverlayProgressBarHostWatchedProgressBarSegment {
+  background: @peach@ !important;
+}
+/* The port fills the verified check like a text badge. */
+html[dark] .ytBadgeShapeHost:not(:has(.ytBadgeShapeText)) {
+  background: none !important;
+  color: @subtext0@ !important;
+}

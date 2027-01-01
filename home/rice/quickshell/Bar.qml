@@ -59,6 +59,7 @@ PanelWindow {
     BarWorkspaceList {
       id: workspaceStack
       shell: bar.shell
+      available: centerClock.y - 12
       z: 1
       anchors.top: parent.top
       anchors.left: parent.left

@@ -1,9 +1,12 @@
 {
+  config,
   pkgs,
   lib,
   fleet,
+  look,
   ...
 }: let
+  catppuccin = fleet.theme == "catppuccin-mocha";
   # Preset mirroring https://catppuccin-userstyles-customizer.uncenter.dev/
   # with Light Flavor = mocha, Dark Flavor = mocha, Accent = blue.
   # Applied to the export bundle below (catppuccin-userstyles.json from import (2).json).
@@ -73,6 +76,61 @@
           json.dump(data, f)
       EOF
     '';
+
+  # Other looks: the same styles with their own palette.
+  recolored = import ../../theme/catppuccin-recolor.nix {
+    inherit lib pkgs look;
+    colors = config.lib.stylix.colors.withHashtag;
+  };
+  userstylesLibrary = pkgs.fetchurl {
+    url = "https://userstyles.catppuccin.com/lib/std/v1.less";
+    hash = "sha256-XK9Oqan7Kz81DNyE3+ryl5sPi/OpvV+EkgL7WuLoGfM=";
+  };
+  recoloredUserstyles =
+    pkgs.runCommand "${fleet.theme}-userstyles.json" {
+      nativeBuildInputs = [pkgs.python3];
+      palette = builtins.toJSON recolored.palette;
+      passAsFile = ["palette"];
+    } ''
+      python3 ${./userstyles-recolor.py} ${catppuccinMochaBlue} ${userstylesLibrary} "$palettePath" peach "$out"
+    '';
+  userCss = name: domain: css: let
+    title = "${name} (${fleet.theme})";
+    header = pkgs.writeText "header" ''
+      /* ==UserStyle==
+      @name           ${title}
+      @namespace      nix/${domain}
+      @version        1.0.0
+      @preprocessor   default
+      ==/UserStyle== */
+      @-moz-document domain("${domain}") {
+    '';
+  in
+    pkgs.runCommand "${domain}.json" {nativeBuildInputs = [pkgs.jq];} ''
+      { cat ${header} ${css}; echo "}"; } > style.css
+      jq -n --rawfile source style.css '{
+        name: "${title}",
+        enabled: true,
+        sourceCode: $source,
+        usercssData: {name: "${title}", namespace: "nix/${domain}", version: "1.0.0", vars: {}}
+      }' > "$out"
+    '';
+  recoloredCustomUserstyles = pkgs.runCommand "${fleet.theme}-custom-userstyles.json" {nativeBuildInputs = [pkgs.jq];} ''
+    jq -s . \
+      ${userCss "Discord" "discord.com" (recolored.file ./ferdium-discord-darkmode.css)} \
+      ${userCss "YouTube" "youtube.com" (recolored.template ./youtube-recolor.css)} \
+      ${userCss "Facebook" "facebook.com" (recolored.template ./facebook-recolor.css)} \
+      ${userCss "Messenger" "messenger.com" (recolored.template ./facebook-recolor.css)} > "$out"
+  '';
+
+  userstyles =
+    if catppuccin
+    then catppuccinMochaBlue
+    else recoloredUserstyles;
+  extraUserstyles =
+    if catppuccin
+    then customUserstyles
+    else recoloredCustomUserstyles;
 
   customUserstyles = pkgs.runCommand "custom-catppuccin-userstyles.json" {nativeBuildInputs = [pkgs.jq];} ''
         # Wrap Discord CSS in a UserCSS shell via file ops (avoids ARG_MAX overflow)
@@ -161,7 +219,11 @@
   '';
 
   stylusSeed = pkgs.replaceVars ./stylus-seed.js {
-    seedVersion = "catppuccin-userstyles-2026-11-20";
+    # Styles are imported again when this changes.
+    seedVersion =
+      if catppuccin
+      then "catppuccin-userstyles-2027-01-01"
+      else baseNameOf (builtins.unsafeDiscardStringContext "${userstyles}-${baseNameOf extraUserstyles}");
   };
 
   stylusExtension =
@@ -170,8 +232,8 @@
     } ''
       mkdir -p "$out"
       unzip -q ${stylusArchive} -d "$out"
-      install -m 0444 ${catppuccinMochaBlue} "$out/catppuccin-mocha-blue.json"
-      install -m 0444 ${customUserstyles} "$out/custom-userstyles.json"
+      install -m 0444 ${userstyles} "$out/catppuccin-mocha-blue.json"
+      install -m 0444 ${extraUserstyles} "$out/custom-userstyles.json"
       install -m 0444 ${stylusSeed} "$out/nix-seed.js"
       chmod u+w "$out/sw.js" "$out/js/worker.js"
       sed -i 's/then(code)/then(() => code)/g' "$out/js/worker.js"
@@ -200,11 +262,7 @@
     "--enable-features=AcceleratedVideoDecodeLinuxGL,AcceleratedVideoDecodeLinuxZeroCopyGL"
   ];
 
-  # Skip the Catppuccin Stylus bundle on non-Catppuccin themes so sites keep
-  # their native dark mode instead of Mocha Blue.
-  browserExtensions =
-    lib.optionals (fleet.theme == "catppuccin-mocha") [stylusExtension]
-    ++ [t3GateExtension];
+  browserExtensions = [stylusExtension t3GateExtension];
 
   ardia = pkgs.callPackage ../../apps/ardia/package.nix {
     release = lib.importJSON (
@@ -226,7 +284,7 @@
 in {
   home.packages = [ardia];
 
-  xdg.dataFile = lib.mkIf (fleet.theme == "catppuccin-mocha") {
+  xdg.dataFile = lib.mkIf catppuccin {
     "stylus/catppuccin-mocha-blue.json".source = catppuccinMochaBlue;
     "stylus/custom-catppuccin-userstyles.json".source = customUserstyles;
   };

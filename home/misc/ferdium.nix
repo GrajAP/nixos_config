@@ -7,58 +7,69 @@
   ...
 }: let
   jq = "${pkgs.jq}/bin/jq";
-  # The styles are Catppuccin ports. Other themes swap its colors for their own,
-  # in every notation the files use.
-  mocha = {
-    rosewater = "f5e0dc";
-    flamingo = "f2cdcd";
-    pink = "f5c2e7";
-    mauve = "cba6f7";
-    red = "f38ba8";
-    maroon = "eba0ac";
-    peach = "fab387";
-    yellow = "f9e2af";
-    green = "a6e3a1";
-    teal = "94e2d5";
-    sky = "89dceb";
-    sapphire = "74c7ec";
-    blue = "89b4fa";
-    lavender = "b4befe";
-    text = "cdd6f4";
-    subtext1 = "bac2de";
-    subtext0 = "a6adc8";
-    overlay2 = "9399b2";
-    overlay1 = "7f849c";
-    overlay0 = "6c7086";
-    surface2 = "585b70";
-    surface1 = "45475a";
-    surface0 = "313244";
-    base = "1e1e2e";
-    mantle = "181825";
-    crust = "11111b";
+  catppuccin = fleet.theme == "catppuccin-mocha";
+  # The styles are Catppuccin ports, other themes swap the colors.
+  recolored = import ../../theme/catppuccin-recolor.nix {
+    inherit lib pkgs look;
+    colors = config.lib.stylix.colors.withHashtag;
   };
-  palette =
-    lib.mapAttrs (_: lib.removePrefix "#")
-    (import ../../theme/catppuccin-map.nix config.lib.stylix.colors.withHashtag
-      // {
-        # Blue is the accent in these ports.
-        blue = config.lib.stylix.colors.base0D;
-        mantle = look.shell;
-        crust = look.shell;
-      });
-  notations = hex: let
-    rgb = map (at: toString (lib.fromHexString (builtins.substring at 2 hex))) [0 2 4];
-  in
-    [hex (lib.toUpper hex)] ++ map (separator: lib.concatStringsSep separator rgb) [", " "," " "];
-  names = builtins.attrNames mocha;
   recolor = file:
-    if fleet.theme == "catppuccin-mocha"
+    if catppuccin
     then file
+    else recolored.file file;
+  accent =
+    if catppuccin
+    then "#89b4fa"
+    else config.lib.stylix.colors.withHashtag.base0D;
+
+  # Ferdium has no theme setting beyond the accent, so its own dark colors are
+  # replaced inside the package.
+  ferdium =
+    if catppuccin
+    then pkgs.ferdium
     else
-      pkgs.writeText (baseNameOf file) (builtins.replaceStrings
-        (lib.concatMap (name: notations mocha.${name}) names)
-        (lib.concatMap (name: notations palette.${name}) names)
-        (builtins.readFile file));
+      pkgs.ferdium.overrideAttrs (old: let
+        p = recolored.palette;
+        rgb = hex: lib.concatMapStringsSep "," (at: toString (lib.fromHexString (builtins.substring at 2 hex))) [1 3 5];
+        grays = {
+          "#1A1A1A" = look.shell;
+          "#1E1E1E" = p.base;
+          "#373a3c" = p.surface0;
+          "#2D2F31" = look.shell;
+          "#383A3B" = p.surface0;
+          "#47494B" = p.surface1;
+          "#515355" = p.surface2;
+          "#8a8b8b" = p.overlay2;
+          "#CED0D1" = p.subtext1;
+        };
+        replacements = builtins.toFile "ferdium-colors.json" (builtins.toJSON {
+          "themes/legacy/index.js" = lib.mapAttrsToList (from: to: [from to]) grays;
+          "themes/default/index.js" = [["#d9534f" p.red] ["#FF9F00" p.yellow]];
+          "styles/main.css" =
+            [
+              [
+                ".theme__dark .franz-form__button{background:rgb(114,102,240);color:rgb(255,255,255)}"
+                ".theme__dark .franz-form__button{background:${accent};color:${look.shell}}"
+              ]
+              [".theme__dark .app{background:#272727}" ".theme__dark .app{background:${look.shell}}"]
+              ["rgb(45, 47, 49)" look.shell]
+              ["rgb(114,102,240)" accent]
+              ["rgb(36.3130252101%,30.8928571429%,93.224789916%)" p.yellow]
+              ["rgb(53.0987394958%,49.1071428571%,95.0105042017%)" p.yellow]
+              ["rgb(12.859824781%,13.431372549%,14.0029203171%)" p.surface0]
+              ["rgb(217,83,79)" p.red]
+              ["rgb(255,159,0)" p.yellow]
+            ]
+            ++ lib.mapAttrsToList (from: to: ["rgba(${rgb from}," "rgba(${rgb to},"]) {"#1A1A1A" = look.shell;}
+            ++ lib.mapAttrsToList (from: to: ["rgb(${rgb from})" to]) (removeAttrs grays ["#1A1A1A" "#373a3c"]);
+        });
+      in {
+        postFixup =
+          old.postFixup
+          + ''
+            python3 ${../../system/core/ferdium-patch-asar.py} "$out/opt/Ferdium/resources/app.asar" ${replacements}
+          '';
+      });
 
   discordDarkmodeCss = recolor ./ferdium-discord-darkmode.css;
   discordWebviewJs = ./ferdium-discord-webview.js;
@@ -72,6 +83,8 @@
   messengerWebviewJs = ./ferdium-messenger-webview.js;
   facebookIndexJs = ./ferdium-facebook-index.js;
 in {
+  home.packages = [ferdium];
+
   home.activation.ferdiumCatppuccin = lib.hm.dag.entryAfter ["writeBoundary"] ''
         recipes_dir="$HOME/.config/Ferdium/recipes"
 
@@ -181,6 +194,14 @@ in {
           sed -i 's/"version": "[^"]*"/"version": "999.999.999"/' "$fb_dir/package.json"
         fi
 
+        ${lib.optionalString (!catppuccin) ''
+      for service in messenger facebook; do
+        if [ -d "$recipes_dir/$service" ]; then
+          cp -f "${recolored.template ./facebook-recolor.css}" "$recipes_dir/$service/service.css"
+          cp -f "${recolored.template ./facebook-recolor.css}" "$recipes_dir/$service/darkmode.css"
+        fi
+      done
+    ''}
         # 8. Pin the theme settings Ferdium keeps in its own JSON, which nothing
         # else in this config touches. A fresh profile (the dell) comes up with
         # universalDarkMode on, adaptableDarkMode on, no grayscale and the stock
@@ -193,10 +214,11 @@ in {
         if [ -f "$settings" ]; then
           ${jq} '
             .darkMode = true
+            | .automaticUpdates = false
             | .universalDarkMode = false
             | .adaptableDarkMode = false
-            | .accentColor = "#89b4fa"
-            | .progressbarAccentColor = "#89b4fa"
+            | .accentColor = "${accent}"
+            | .progressbarAccentColor = "${accent}"
             | .useGrayscaleServices = true
             | .grayscaleServicesDim = 50
             | .useSelfSignedCertificates = true

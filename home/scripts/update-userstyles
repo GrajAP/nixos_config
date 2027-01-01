@@ -1,54 +1,46 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# Refresh the pinned Catppuccin userstyles export used by home/misc/stylus.nix
-# and bump the Stylus seed version so browsers re-import on next launch.
-# Mirrors the preset from https://catppuccin-userstyles-customizer.uncenter.dev/
-# (mocha / mocha / blue), which stylus.nix applies at build time.
+# Refresh the vendored Catppuccin userstyles export used by home/misc/stylus.nix.
+# Browsers with the Catppuccin theme also update the styles on their own, looks
+# with their own palette only get what is in this file.
 
-flake_dir="${FLAKE:-/etc/nixos}"
-stylus_nix="$flake_dir/home/misc/stylus.nix"
+misc="${FLAKE:-/etc/nixos}/home/misc"
+bundle="$misc/catppuccin-userstyles.json"
 url="https://github.com/catppuccin/userstyles/releases/download/all-userstyles-export/import.json"
 
-if [[ ! -f "$stylus_nix" ]]; then
-  echo "error: $stylus_nix not found (set FLAKE to your checkout)" >&2
+if [[ ! -f "$bundle" ]]; then
+  echo "error: $bundle not found (set FLAKE to your checkout)" >&2
   exit 1
 fi
 
-echo "Fetching latest userstyles export hash..."
-new_hash="$(nix store prefetch-file --json "$url" | python3 -c 'import json,sys; print(json.load(sys.stdin)["hash"])')"
-echo "Latest hash: $new_hash"
+new="$(mktemp)"
+trap 'rm -f "$new"' EXIT
+curl -fsSL "$url" -o "$new"
 
-old_hash="$(grep -A2 'all-userstyles-export/import.json' "$stylus_nix" | grep -o 'sha256-[A-Za-z0-9+/=]*' | head -n 1)"
-echo "Pinned hash: $old_hash"
+python3 - "$bundle" "$new" <<'EOF'
+import json
+import sys
 
-if [[ "$new_hash" == "$old_hash" ]]; then
+
+def versions(path):
+    with open(path, encoding="utf-8") as f:
+        styles = json.load(f)[1:]
+    return {style["name"]: style["usercssData"]["version"] for style in styles}
+
+
+old, new = versions(sys.argv[1]), versions(sys.argv[2])
+assert len(new) > 100, f"the export has only {len(new)} styles"
+for name in sorted(old.keys() | new.keys()):
+    if old.get(name) != new.get(name):
+        print(f"{name}: {old.get(name, 'new')} -> {new.get(name, 'removed')}")
+EOF
+
+if cmp -s "$new" "$bundle"; then
   echo "Already up to date."
   exit 0
 fi
+cat "$new" >"$bundle"
+sed -i "s/\"catppuccin-userstyles-[0-9-]*\"/\"catppuccin-userstyles-$(date +%F)\"/" "$misc/stylus.nix"
 
-python3 - "$stylus_nix" "$old_hash" "$new_hash" <<'EOF'
-import datetime
-import re
-import sys
-
-path, old_hash, new_hash = sys.argv[1], sys.argv[2], sys.argv[3]
-with open(path, encoding="utf-8") as f:
-    content = f.read()
-
-assert content.count(old_hash) == 1, "expected exactly one occurrence of the old hash"
-content = content.replace(old_hash, new_hash)
-
-today = datetime.date.today().isoformat()
-content, count = re.subn(
-    r'seedVersion = "[^"]*";',
-    f'seedVersion = "catppuccin-userstyles-{today}";',
-    content,
-)
-assert count == 1, "expected exactly one seedVersion line"
-with open(path, "w", encoding="utf-8") as f:
-    f.write(content)
-print(f"seedVersion bumped for {today}")
-EOF
-
-echo "Updated $stylus_nix. Run ./rebuild.sh --check, then ./rebuild.sh to apply."
+echo "Updated $bundle. Run ./rebuild.sh --check, then ./rebuild.sh to apply."

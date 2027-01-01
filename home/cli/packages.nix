@@ -30,7 +30,6 @@
       jq
       killall
       lsix
-      neovim
       nodejs
       onefetch
       poppler-utils

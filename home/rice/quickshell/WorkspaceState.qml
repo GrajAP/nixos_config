@@ -14,6 +14,8 @@ Item {
   property var entries: []
   property var clientsById: ({})
   property bool refreshQueued: false
+  // Name of the special workspace on screen, empty when there is none.
+  property string shownSpecial: ""
 
   function eventChangesWorkspaceState(name) {
     return name.includes("workspace")
@@ -167,6 +169,8 @@ Item {
     target: Hyprland
 
     function onRawEvent(event) {
+      if (event && event.name === "activespecial")
+        state.shownSpecial = String(event.data).split(",")[0];
       if (event && state.eventChangesWorkspaceState(event.name))
         state.scheduleRefresh();
     }

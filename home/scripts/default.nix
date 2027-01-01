@@ -12,7 +12,7 @@
     })
     (pkgs.writeShellApplication {
       name = "update-userstyles";
-      runtimeInputs = with pkgs; [nix coreutils python3 gnugrep];
+      runtimeInputs = with pkgs; [coreutils curl diffutils gnused python3];
       text = builtins.readFile ./update-userstyles;
     })
     (pkgs.writeShellApplication {
