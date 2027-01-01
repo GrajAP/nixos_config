@@ -315,10 +315,7 @@ in {
         }
         {
           match = {
-            class =
-              if lean
-              then "vesktop"
-              else "Ferdium";
+            class = "Ferdium";
           };
           workspace = "special:social";
         }

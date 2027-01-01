@@ -1,7 +1,6 @@
 {
   lib,
   heavy,
-  lean,
   ...
 }: {
   imports =
@@ -10,10 +9,10 @@
       ./obsidian.nix
       ./stylus.nix
       ./ardia.nix
+      ./ferdium.nix
       ./vesktop.nix
       ./toolkits.nix
     ]
-    ++ lib.optionals (!lean) [./ferdium.nix]
     ++ lib.optionals heavy [./vscode.nix];
 
   # Codex itself is provided by the T3 Code module (apps/t3code), which installs

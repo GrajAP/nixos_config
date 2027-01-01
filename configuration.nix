@@ -59,7 +59,7 @@
         Whether to leave out Spotify, Kanata and the auto-shutdown timer,
         together with their bar buttons, the audio and recording tools (OBS,
         Audacity, EasyEffects, Guitarix, Crosspipe, Calf and Solaar), Docker,
-        Java, aider and speech synthesis. Vesktop takes the place of Ferdium.
+        Java, aider and speech synthesis.
 
         dell is a browser and T3 Code terminal, where they only cost memory and
         wakeups. The power button in the bar then opens the power menu.
