@@ -315,7 +315,7 @@ in {
         }
         {
           match = {
-            class = "Ferdium";
+            class = "[Ff]erdium";
           };
           workspace = "special:social";
         }
