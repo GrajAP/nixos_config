@@ -38,7 +38,7 @@ ColumnLayout {
       Layout.fillWidth: true
       implicitHeight: shell.workspaceCellHeight(modelData.id, workspaceStack.iconLimit)
       radius: Theme.framed ? 12 : 18
-      color: dragTarget ? Theme.accentSoft : (active ? Qt.rgba(Theme.accent.r, Theme.accent.g, Theme.accent.b, 0.22) : Qt.rgba(Theme.text.r, Theme.text.g, Theme.text.b, clients.length > 0 ? (Theme.framed ? 0.05 : 0.08) : (Theme.framed ? 0 : 0.02)))
+      color: dragTarget ? Theme.accentSoft : (active && !(Theme.framed && clients.length === 0) ? Qt.rgba(Theme.accent.r, Theme.accent.g, Theme.accent.b, 0.22) : Qt.rgba(Theme.text.r, Theme.text.g, Theme.text.b, clients.length > 0 ? (Theme.framed ? 0.05 : 0.08) : (Theme.framed ? 0 : 0.02)))
       border.color: dragTarget || (active && !Theme.framed) ? Theme.accent : "transparent"
       border.width: 1
       scale: dragTarget ? 1.06 : 1
@@ -88,10 +88,7 @@ ColumnLayout {
 
       Column {
         visible: workspaceCell.clients.length > 0
-        anchors.centerIn: Theme.framed ? undefined : parent
-        anchors.horizontalCenter: Theme.framed ? parent.horizontalCenter : undefined
-        anchors.top: Theme.framed ? parent.top : undefined
-        anchors.topMargin: 20
+        anchors.centerIn: parent
         spacing: Theme.framed ? 2 : 6
 
         Repeater {
@@ -191,23 +188,8 @@ ColumnLayout {
         }
       }
 
-      // The key that opens the workspace: Alt and this digit, or Alt and the
-      // letter for the special ones.
-      Text {
-        visible: Theme.framed
-        anchors.horizontalCenter: parent.horizontalCenter
-        anchors.top: parent.top
-        anchors.topMargin: workspaceCell.clients.length > 0 ? 4 : (parent.height - height) / 2
-        text: shell.workspaceKeyLabel(workspaceCell.modelData.id)
-        color: workspaceCell.active ? Theme.accent : Theme.muted
-        opacity: workspaceCell.active || workspaceCell.clients.length > 0 ? 1 : 0.5
-        font.family: Theme.fontSans
-        font.pixelSize: 11
-        font.weight: Font.DemiBold
-      }
-
       Rectangle {
-        visible: !Theme.framed && workspaceCell.clients.length === 0
+        visible: workspaceCell.clients.length === 0
         anchors.centerIn: parent
         width: 7
         height: 7

@@ -1065,17 +1065,11 @@ ShellRoot {
     const name = root.workspaceDispatchName(workspaceId);
     return name.indexOf("special:") === 0 ? name.slice(8) : name;
   }
-  // Keys from home/rice/hyprland/keybinds.nix.
-  function workspaceKeyLabel(workspaceId) {
-    if (!root.workspaceIsSpecial(workspaceId)) return String(Number(workspaceId) % 10);
-    const name = root.specialWorkspaceName(workspaceId);
-    return ({ social: "A", tools: "W", scratchpad: "Z", obs: "O" })[name] || name.charAt(0).toUpperCase();
-  }
   function workspaceCellHeight(workspaceId, limit) {
     const clients = root.workspaceBarClients(workspaceId);
     if (Theme.framed) {
-      if (clients.length === 0) return 20;
-      return 24 + Math.min(clients.length, limit) * 28 + (clients.length > limit ? 18 : 0);
+      if (clients.length === 0) return 12;
+      return 4 + Math.min(clients.length, limit) * 28 + (clients.length > limit ? 18 : 0);
     }
     if (clients.length === 0) return 34;
     return Math.min(220, 24 + Math.min(clients.length, 5) * 30 + (clients.length > 5 ? 26 : 0));
