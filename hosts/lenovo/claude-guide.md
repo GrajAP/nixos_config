@@ -6,4 +6,4 @@
 - Clicking in a GUI or a headed browser: `agent-screen chrome <url>` or `agent-screen <command>`, your own screen with its own mouse. Details: `agent-screen --help`.
 - Scratch files go in your session's scratch folder. Session folders in `/tmp/claude-1000` untouched for 2 days are deleted every night.
 - `sudo` needs no password. Production containers are under `sudo docker`, plain `docker` is the dev daemon.
-- This box restarts itself after a kernel panic. `uptime -s` tells you if it happened.
+- This box restarts itself after a kernel panic or a hang. `last -x reboot` tells you if it happened.

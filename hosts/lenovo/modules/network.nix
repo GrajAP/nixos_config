@@ -102,7 +102,8 @@
       ExecStartPre = "${lib.getExe' unstablePkgs.tailscale "tailscale"} wait";
       ExecStart = "${lib.getExe' unstablePkgs.tailscale "tailscale"} serve --bg --https=8444 http://127.0.0.1:80";
       ExecStop = "${lib.getExe' unstablePkgs.tailscale "tailscale"} serve --https=8444 off";
-      TimeoutStartSec = 60;
+      # Without working IPv4 tailscaled took 2.5 minutes to connect after a boot.
+      TimeoutStartSec = 300;
     };
   };
 
