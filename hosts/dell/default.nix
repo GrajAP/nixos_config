@@ -31,11 +31,9 @@
     ardiaChannel = "nightly";
     t3codeAutostart = true;
     t3GateRemotes = ["lenovo-user-ts" "grajpap"];
-    # hyprsunset CTM keeps about 88% luminance at 4500 K (vs 94% at 5500 K,
-    # which barely looks warm on this panel) and 74% at 3000 K.
     nightLight = {
       day = 6500;
-      night = 4500;
+      night = 2500;
     };
   };
 
