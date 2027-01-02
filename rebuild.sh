@@ -51,7 +51,7 @@ leak_scan() {
 # failed download keeps the current pin. ARDIA_HOLD=1 skips it (bad nightly).
 update_ardia_nightly() {
   local pin="$repo/apps/ardia/nightly.json"
-  local url="https://raw.githubusercontent.com/ardia-browser/ardia/main/nix/nightly.json"
+  local url="https://raw.githubusercontent.com/ardia-browser/ardia/main/packaging/nix/nightly.json"
   local new old_version new_version
 
   if [[ "${ARDIA_HOLD:-0}" == 1 ]]; then

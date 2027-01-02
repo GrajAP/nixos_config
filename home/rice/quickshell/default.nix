@@ -122,6 +122,7 @@
       coreutils
       hyprland
       hyprsunset
+      procps
       python3
       systemd
     ];
@@ -555,7 +556,10 @@ in {
   systemd.user.services.hyprsunset = {
     Unit.StartLimitIntervalSec = 0;
     Service = {
-      ExecStart = lib.mkForce "${lib.getExe nightLightTool} run ${toString fleet.nightLight.day} ${toString fleet.nightLight.night} 52 21";
+      ExecStart = lib.mkForce (
+        "${lib.getExe nightLightTool} run ${toString fleet.nightLight.day} ${toString fleet.nightLight.night} 52 21"
+        + lib.optionalString (look ? nightWallpaper) " ${look.wallpaper} ${look.nightWallpaper}"
+      );
       Restart = lib.mkForce "on-failure";
       RestartSec = lib.mkForce 5;
     };

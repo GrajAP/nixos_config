@@ -51,8 +51,15 @@
   boot = {
     # Where the lid close below hibernates to. zram cannot hold an image.
     resumeDevice = "/dev/disk/by-uuid/496e2c39-9840-4168-a29f-d684ed5951e1";
-    # No pause in the boot menu. Hold Space at power-on to get it.
-    loader.timeout = lib.mkForce 0;
+    loader = {
+      # No pause in the boot menu. Hold Space at power-on to get it.
+      timeout = lib.mkForce 0;
+      # Keep /boot scanning fast and tidy, and skip UEFI mode switching.
+      systemd-boot = {
+        configurationLimit = 10;
+        consoleMode = "keep";
+      };
+    };
   };
 
   # Only rebuilds read /boot. Checking and mounting it took 1.5 s of every boot.
@@ -105,6 +112,10 @@
         };
       })
       // {
+        # The PC needs time-wait-sync for its dead RTC; on dell it held
+        # time-sync.target for 15 s and restarted dnscrypt-proxy mid-boot.
+        systemd-time-wait-sync.wantedBy = lib.mkForce [];
+        dnscrypt-proxy-timesync-restart.enable = lib.mkForce false;
         # Home Manager takes 2.5 s at boot. The login screen does not need it,
         # only the session does, so the wait moves behind the password.
         home-manager-grajpap.before = lib.mkForce [];

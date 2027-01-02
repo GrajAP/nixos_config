@@ -33,6 +33,32 @@
         magick ${photo} -crop 1920x1080+0+100 +repage \
           -seed 911 -attenuate 0.05 +noise Gaussian -sampling-factor 4:4:4 -quality 95 "$out"
       '';
+    # Same frame after dusk for sunset to sunrise, synced by night-light.
+    nightWallpaper = let
+      photo = pkgs.fetchurl {
+        url = "https://w.wallhaven.cc/full/6q/wallhaven-6qo6zl.jpg";
+        hash = "sha256-/ehTtlgQFrEFHLpAbwDc8KA0VK9PWzztsNydDUOFemQ=";
+      };
+    in
+      pkgs.runCommand "porsche-mist-night.jpg" {nativeBuildInputs = [pkgs.imagemagick];} ''
+        magick ${photo} -crop 1920x1080+0+100 +repage \
+          -colorspace RGB \
+          -channel R -evaluate Multiply 0.24 \
+          -channel G -evaluate Multiply 0.30 \
+          -channel B -evaluate Multiply 0.38 \
+          +channel \
+          -gamma 0.90 \
+          -colorspace sRGB \
+          -modulate 100,88,100 \
+          -sigmoidal-contrast 2.5x22% \
+          \( -size 1920x1080 radial-gradient:"rgba(0,0,0,0)-rgba(3,9,13,0.48)" \) \
+          -compose Over -composite \
+          -seed 911 -attenuate 0.03 +noise Gaussian \
+          -sampling-factor 4:4:4 -quality 95 "$out"
+      '';
+    nightBackground = "#071218";
+    dayTerminalOpacity = 0.96;
+    nightTerminalOpacity = 0.82;
     cursor = {
       package = pkgs.bibata-cursors;
       name = "Bibata-Modern-Classic";

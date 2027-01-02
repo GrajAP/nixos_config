@@ -1,6 +1,8 @@
 # The night temperature picked in the bar overrides the Nix default. The file
 # outlives reboots and rebuilds; "reset" goes back to the default.
-state_file="${XDG_STATE_HOME:-$HOME/.local/state}/night-light/temperature"
+state_dir="${XDG_STATE_HOME:-$HOME/.local/state}/night-light"
+state_file="${state_dir}/temperature"
+mode_file="${state_dir}/mode"
 
 valid() {
   [[ "$1" =~ ^[0-9]{4}$ ]] && ((10#$1 >= 2500 && 10#$1 <= 6500))
@@ -21,7 +23,7 @@ read_night() {
   fi
 }
 
-target_temp() {
+target_state() {
   local day="$1"
   local night="$2"
   local lat="$3"
@@ -61,12 +63,14 @@ cos_z = max(-1.0, min(1.0, math.sin(lat_r) * math.sin(decl) + math.cos(lat_r) * 
 elev = 90.0 - math.degrees(math.acos(cos_z))
 
 if elev >= 3.0:
-    print(day)
+    temp = day
 elif elev <= -6.0:
-    print(night)
+    temp = night
 else:
     frac = (elev + 6.0) / 9.0
-    print(round(night + (day - night) * frac))
+    temp = round(night + (day - night) * frac)
+mode = "day" if elev > 0.0 else "night"
+print(f"{temp} {mode}")
 PY
 }
 
@@ -79,15 +83,35 @@ apply_temp() {
   fi
 }
 
+apply_foot_mode() {
+  local mode="$1"
+  mkdir -p "$state_dir"
+  local tmp_file="${mode_file}.tmp.$$"
+  printf '%s\n' "$mode" >"$tmp_file"
+  mv -f "$tmp_file" "$mode_file"
+  if [[ "$mode" == night ]]; then
+    pkill -USR1 -x foot 2>/dev/null || true
+  else
+    pkill -USR2 -x foot 2>/dev/null || true
+  fi
+}
+
+apply_wallpaper() {
+  local wall="$1"
+  hyprctl hyprpaper wallpaper ",${wall},cover" >/dev/null
+}
+
 case "${1:-}" in
   run)
     day="${2:?missing day temperature}"
     default_night="${3:?missing night temperature}"
     lat="${4:?missing latitude}"
     lon="${5:?missing longitude}"
+    wall_day="${6:-}"
+    wall_night="${7:-}"
 
     night="$(read_night "$default_night")"
-    initial="$(target_temp "$day" "$night" "$lat" "$lon")"
+    read -r initial _ <<<"$(target_state "$day" "$night" "$lat" "$lon")"
     if ((initial >= 6500)); then
       hyprsunset --identity &
     else
@@ -97,6 +121,9 @@ case "${1:-}" in
     sleep_pid=""
     reload_requested=0
     last_temp="$initial"
+    last_mode=""
+    last_wall_mode=""
+    wall_retries=0
 
     cleanup() {
       if [[ -n "$sleep_pid" ]]; then
@@ -116,8 +143,9 @@ case "${1:-}" in
 
     while kill -0 "$child_pid" 2>/dev/null; do
       reload_requested=0
+      sleep_secs=60
       night="$(read_night "$default_night")"
-      current="$(target_temp "$day" "$night" "$lat" "$lon")"
+      read -r current current_mode <<<"$(target_state "$day" "$night" "$lat" "$lon")"
       if [[ "$current" != "$last_temp" ]]; then
         if apply_temp "$current"; then
           last_temp="$current"
@@ -126,10 +154,30 @@ case "${1:-}" in
           continue
         fi
       fi
+      if [[ -n "$wall_day" && -n "$wall_night" ]]; then
+        if [[ "$current_mode" != "$last_mode" ]]; then
+          apply_foot_mode "$current_mode"
+          last_mode="$current_mode"
+          wall_retries=0
+        fi
+        if [[ "$current_mode" != "$last_wall_mode" ]]; then
+          wall="$wall_day"
+          if [[ "$current_mode" == night ]]; then
+            wall="$wall_night"
+          fi
+          if apply_wallpaper "$wall"; then
+            last_wall_mode="$current_mode"
+            wall_retries=0
+          elif ((wall_retries < 30)); then
+            wall_retries=$((wall_retries + 1))
+            sleep_secs=1
+          fi
+        fi
+      fi
       if ((reload_requested)); then
         continue
       fi
-      sleep 60 &
+      sleep "$sleep_secs" &
       sleep_pid=$!
       wait "$sleep_pid" 2>/dev/null || true
       sleep_pid=""
@@ -152,7 +200,7 @@ case "${1:-}" in
     notify
     ;;
   *)
-    printf 'Usage: night-light run DAY NIGHT LAT LON | set KELVIN | reset\n' >&2
+    printf 'Usage: night-light run DAY NIGHT LAT LON [WALL_DAY WALL_NIGHT] | set KELVIN | reset\n' >&2
     exit 2
     ;;
 esac
