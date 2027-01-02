@@ -31,11 +31,11 @@
     ardiaChannel = "nightly";
     t3codeAutostart = true;
     t3GateRemotes = ["lenovo-user-ts" "grajpap"];
-    # The panel is too dim even at full backlight, and 3000 K takes away roughly
-    # half of the white luminance. 5500 K keeps close to 90%.
+    # hyprsunset CTM keeps about 88% luminance at 4500 K (vs 94% at 5500 K,
+    # which barely looks warm on this panel) and 74% at 3000 K.
     nightLight = {
       day = 6500;
-      night = 5500;
+      night = 4500;
     };
   };
 

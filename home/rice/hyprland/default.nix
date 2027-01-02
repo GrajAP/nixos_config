@@ -472,13 +472,8 @@ in {
     };
   };
   services = {
-    wlsunset = {
+    hyprsunset = {
       enable = true;
-      latitude = "52";
-      longitude = "21";
-      temperature = {
-        inherit (fleet.nightLight) day night;
-      };
       systemdTarget = "graphical-session.target";
     };
   };

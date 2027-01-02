@@ -6,24 +6,135 @@ valid() {
   [[ "$1" =~ ^[0-9]{4}$ ]] && ((10#$1 >= 2500 && 10#$1 <= 6500))
 }
 
-restart() {
-  systemctl --user restart wlsunset.service
+notify() {
+  systemctl --user kill --kill-who=main -s USR1 hyprsunset.service 2>/dev/null || true
+}
+
+read_night() {
+  local default_night="$1"
+  local saved
+  saved="$(cat "$state_file" 2>/dev/null || true)"
+  if valid "$saved"; then
+    printf '%s\n' "$saved"
+  else
+    printf '%s\n' "$default_night"
+  fi
+}
+
+target_temp() {
+  local day="$1"
+  local night="$2"
+  local lat="$3"
+  local lon="$4"
+  python3 - "$day" "$night" "$lat" "$lon" <<'PY'
+import datetime, math, sys
+
+day = int(sys.argv[1])
+night = int(sys.argv[2])
+lat = float(sys.argv[3])
+lon = float(sys.argv[4])
+
+now = datetime.datetime.now(datetime.timezone.utc)
+doy = now.timetuple().tm_yday
+hour = now.hour + now.minute / 60.0 + now.second / 3600.0
+gamma = 2 * math.pi / 365 * (doy - 1 + (hour - 12) / 24)
+eqtime = 229.18 * (
+    0.000075
+    + 0.001868 * math.cos(gamma)
+    - 0.032077 * math.sin(gamma)
+    - 0.014615 * math.cos(2 * gamma)
+    - 0.040849 * math.sin(2 * gamma)
+)
+decl = (
+    0.006918
+    - 0.399912 * math.cos(gamma)
+    + 0.070257 * math.sin(gamma)
+    - 0.006758 * math.cos(2 * gamma)
+    + 0.000907 * math.sin(2 * gamma)
+    - 0.002697 * math.cos(3 * gamma)
+    + 0.00148 * math.sin(3 * gamma)
+)
+tst = hour * 60 + eqtime + 4 * lon
+ha = math.radians(tst / 4 - 180)
+lat_r = math.radians(lat)
+cos_z = max(-1.0, min(1.0, math.sin(lat_r) * math.sin(decl) + math.cos(lat_r) * math.cos(decl) * math.cos(ha)))
+elev = 90.0 - math.degrees(math.acos(cos_z))
+
+if elev >= 3.0:
+    print(day)
+elif elev <= -6.0:
+    print(night)
+else:
+    frac = (elev + 6.0) / 9.0
+    print(round(night + (day - night) * frac))
+PY
+}
+
+apply_temp() {
+  local temp="$1"
+  if ((temp >= 6500)); then
+    hyprctl hyprsunset identity >/dev/null
+  else
+    hyprctl hyprsunset temperature "$temp" >/dev/null
+  fi
 }
 
 case "${1:-}" in
   run)
-    day="$2"
-    night="$3"
-    shift 3
-    saved="$(cat "$state_file" 2>/dev/null || true)"
-    if valid "$saved"; then
-      night="$saved"
+    day="${2:?missing day temperature}"
+    default_night="${3:?missing night temperature}"
+    lat="${4:?missing latitude}"
+    lon="${5:?missing longitude}"
+
+    night="$(read_night "$default_night")"
+    initial="$(target_temp "$day" "$night" "$lat" "$lon")"
+    if ((initial >= 6500)); then
+      hyprsunset --identity &
+    else
+      hyprsunset --temperature "$initial" &
     fi
-    # wlsunset refuses to start unless the day value is the higher one.
-    if ((day <= night)); then
-      day=$((night + 1))
-    fi
-    exec wlsunset -T "$day" -t "$night" "$@"
+    child_pid=$!
+    sleep_pid=""
+    reload_requested=0
+    last_temp="$initial"
+
+    cleanup() {
+      if [[ -n "$sleep_pid" ]]; then
+        kill "$sleep_pid" 2>/dev/null || true
+      fi
+      kill "$child_pid" 2>/dev/null || true
+      wait "$child_pid" 2>/dev/null || true
+    }
+    on_reload() {
+      reload_requested=1
+      if [[ -n "$sleep_pid" ]]; then
+        kill "$sleep_pid" 2>/dev/null || true
+      fi
+    }
+    trap cleanup EXIT INT TERM
+    trap on_reload USR1
+
+    while kill -0 "$child_pid" 2>/dev/null; do
+      reload_requested=0
+      night="$(read_night "$default_night")"
+      current="$(target_temp "$day" "$night" "$lat" "$lon")"
+      if [[ "$current" != "$last_temp" ]]; then
+        if apply_temp "$current"; then
+          last_temp="$current"
+        else
+          sleep 0.2
+          continue
+        fi
+      fi
+      if ((reload_requested)); then
+        continue
+      fi
+      sleep 60 &
+      sleep_pid=$!
+      wait "$sleep_pid" 2>/dev/null || true
+      sleep_pid=""
+    done
+    wait "$child_pid"
     ;;
   set)
     if ! valid "${2:-}"; then
@@ -31,15 +142,17 @@ case "${1:-}" in
       exit 2
     fi
     mkdir -p "$(dirname "$state_file")"
-    printf '%s\n' "$2" >"$state_file"
-    restart
+    tmp_file="${state_file}.tmp.$$"
+    printf '%s\n' "$2" >"$tmp_file"
+    mv -f "$tmp_file" "$state_file"
+    notify
     ;;
   reset)
     rm -f "$state_file"
-    restart
+    notify
     ;;
   *)
-    printf 'Usage: night-light run DAY NIGHT [wlsunset options] | set KELVIN | reset\n' >&2
+    printf 'Usage: night-light run DAY NIGHT LAT LON | set KELVIN | reset\n' >&2
     exit 2
     ;;
 esac

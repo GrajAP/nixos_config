@@ -533,7 +533,7 @@ ShellRoot {
         root.nightLightTemperature = value;
     }
   }
-  // Every change restarts wlsunset, so wait until the slider rests.
+  // Wait briefly until the slider rests before writing state and notifying hyprsunset.
   Timer {
     id: nightLightApply
     interval: 250

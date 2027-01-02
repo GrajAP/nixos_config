@@ -120,8 +120,10 @@
     name = "night-light";
     runtimeInputs = with pkgs; [
       coreutils
+      hyprland
+      hyprsunset
+      python3
       systemd
-      wlsunset
     ];
     text = builtins.readFile ./scripts/night-light.sh;
   };
@@ -244,7 +246,7 @@
     voiceTool = "${voiceTool}/bin/quickshell-voice";
     shutdownTimerTool = "${shutdownTimerTool}/bin/quickshell-shutdown-timer";
     nightLightTool = lib.getExe nightLightTool;
-    nightLightDefault = toString config.services.wlsunset.temperature.night;
+    nightLightDefault = toString fleet.nightLight.night;
     breaksEnabled =
       if breaks
       then "true"
@@ -548,14 +550,15 @@ in {
     "quickshell/qmldir".source = qmldirConfig;
   };
 
-  # The bar slider changes the night value without a rebuild. Quick changes
-  # restart the service often, so it has no start limit.
-  systemd.user.services.wlsunset = {
+  # Drives hyprsunset directly via IPC so slider changes apply without restarts
+  # or wlr-gamma-control lock conflicts.
+  systemd.user.services.hyprsunset = {
     Unit.StartLimitIntervalSec = 0;
-    Service.ExecStart = let
-      cfg = config.services.wlsunset;
-    in
-      lib.mkForce "${lib.getExe nightLightTool} run ${toString cfg.temperature.day} ${toString cfg.temperature.night} -l ${cfg.latitude} -L ${cfg.longitude}";
+    Service = {
+      ExecStart = lib.mkForce "${lib.getExe nightLightTool} run ${toString fleet.nightLight.day} ${toString fleet.nightLight.night} 52 21";
+      Restart = lib.mkForce "on-failure";
+      RestartSec = lib.mkForce 5;
+    };
   };
 
   systemd.user.services.quickshell = {

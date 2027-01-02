@@ -4,7 +4,7 @@ import QtQuick.Layouts
 import qs
 
 // Night colour temperature. Lower is warmer and dimmer, higher is brighter and
-// bluer. The shell owns the value and restarts wlsunset with it.
+// bluer. The shell owns the value and updates hyprsunset through night-light.
 ColumnLayout {
   id: nightLightPanel
 
