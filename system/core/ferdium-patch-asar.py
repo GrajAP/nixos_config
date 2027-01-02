@@ -70,7 +70,13 @@ def patch_asar(asar_path, edit):
     os.replace(tmp_out, asar_path)
     print(f"[ferdium-patch-asar] Successfully patched {asar_path} (new size: {os.path.getsize(asar_path)} bytes).")
 
-def fix_calls(files_data):
+# JS predicate: does `to` lead to the sign-in page of the site `from` is on?
+# Gmail opens accounts.google.com in a new tab, which Ferdium hands to the system
+# browser, and a login there never reaches the session of the service.
+IS_SIGN_IN = r'((from,to)=>{try{const a=new URL(from).hostname,b=new URL(to).hostname,site=h=>h.split(".").slice(-2).join(".");return /^(accounts?|login|signin|auth|sso)\./.test(b)&&site(a)===site(b)}catch{return false}})'
+
+
+def fix_popups(files_data):
     # 1. Patch config.js: Add about: to ALLOWED_PROTOCOLS so isValidExternalURL('about:blank') returns true
     cfg = files_data['config.js'].decode('utf-8')
     assert 'const Je=["https:","http:","ftp:","ferdium:"];' in cfg, "config.js signature not found"
@@ -91,11 +97,12 @@ def fix_calls(files_data):
     print("[ferdium-patch-asar] 2. models/Service.js: allowed about: and call URLs.")
 
     # 3. Patch index.js:
-    # 3a. setWindowOpenHandler on service webviews: allow calls and about: popups as standalone resizable top-level windows
+    # 3a. setWindowOpenHandler on service webviews: allow calls and about: popups as standalone resizable top-level windows,
+    # load sign-in pages in the service itself
     idx = files_data['index.js'].decode('utf-8')
     old_idx = 'd.setWindowOpenHandler(({url:S,disposition:b,features:y})=>{if(b==="new-window"){return{action:"allow",outlivesOpener:false,overrideBrowserWindowOptions:{parent:o,fullscreenable:false,resizable:U(y),webPreferences:u.isLinux?{session:d.session,preload:(0,x.join)(__dirname,"webview","webauthn-popup-preload.js"),contextIsolation:true,sandbox:true}:{session:d.session}}}}(0,R.openExternalUrl)(S);return{action:"deny"}});'
     assert old_idx in idx, "index.js webview setWindowOpenHandler signature not found"
-    new_idx = 'd.setWindowOpenHandler(({url:S,disposition:b,features:y})=>{const isCall=typeof S==="string"&&(S.includes("/videocall/")||S.includes("/call/")||S.includes("call_id")||S.startsWith("about:")||S==="");if(b==="new-window"||isCall){return{action:"allow",outlivesOpener:true,overrideBrowserWindowOptions:{show:true,width:1024,height:768,fullscreenable:true,resizable:true,webPreferences:{session:d.session}}}}(0,R.openExternalUrl)(S);return{action:"deny"}});'
+    new_idx = 'd.setWindowOpenHandler(({url:S,disposition:b,features:y})=>{const isCall=typeof S==="string"&&(S.includes("/videocall/")||S.includes("/call/")||S.includes("call_id")||S.startsWith("about:")||S==="");if(b==="new-window"||isCall){return{action:"allow",outlivesOpener:true,overrideBrowserWindowOptions:{show:true,width:1024,height:768,fullscreenable:true,resizable:true,webPreferences:{session:d.session}}}}if(' + IS_SIGN_IN + '(d.getURL(),S)){d.loadURL(S).catch(()=>{});return{action:"deny"}}(0,R.openExternalUrl)(S);return{action:"deny"}});'
     idx = idx.replace(old_idx, new_idx)
 
     # 3b. setWindowOpenHandler on web-contents-created: ensure show: true so popups are never invisible
@@ -104,13 +111,13 @@ def fix_calls(files_data):
     new_wcc = 'return{action:"allow",overrideBrowserWindowOptions:{show:true,resizable:true}}'
     idx = idx.replace(old_wcc, new_wcc)
     files_data['index.js'] = idx.encode('utf-8')
-    print("[ferdium-patch-asar] 3. index.js: allowed call popups as standalone visible windows.")
+    print("[ferdium-patch-asar] 3. index.js: allowed call popups as standalone visible windows, sign-in pages in the service.")
 
     # 4. Patch webview/recipe.js: replace injected window.open with windowOpenShim preserving native WindowProxy
     rec = files_data['webview/recipe.js'].decode('utf-8')
     old_rec = 'r.ipcRenderer.sendToHost("inject-js-unsafe","window.open = window.ferdium.open;",w.notificationsClassDefinition,b.screenShareJs);'
     assert old_rec in rec, "webview/recipe.js signature not found"
-    shim = '(() => { const nativeOpen = window.open; const isStr = v => typeof v === "string" && v !== ""; const openExt = u => window.ferdium.open(String(u)); window.open = function open(url, target, features) { const isCall = url && (String(url).includes("/videocall/") || String(url).includes("/call/") || String(url).includes("call_id") || String(url).startsWith("about:")); if (isCall || isStr(target) || isStr(features)) { const effFeat = isStr(features) ? features : "width=1024,height=768,resizable=yes"; return nativeOpen.call(window, url, target || "_blank", effFeat); } if (url != null && String(url) !== "") { openExt(url); return null; } const pl = { location: { href: "" }, closed: false, focus: () => {}, close: () => {} }; const poll = setInterval(() => { if (pl.location.href !== "") { clearInterval(poll); if (pl.location.href.includes("/call/") || pl.location.href.includes("call_id")) { nativeOpen.call(window, pl.location.href, target || "_blank", "width=1024,height=768,resizable=yes"); } else { openExt(pl.location.href); } } }, 0); setTimeout(() => clearInterval(poll), 1000); return pl; }; })();'
+    shim = '(() => { const nativeOpen = window.open; const isStr = v => typeof v === "string" && v !== ""; const openExt = u => window.ferdium.open(String(u)); window.open = function open(url, target, features) { const isCall = url && (String(url).includes("/videocall/") || String(url).includes("/call/") || String(url).includes("call_id") || String(url).startsWith("about:")); if (!isStr(features) && ' + IS_SIGN_IN + '(location.href, url)) return nativeOpen.call(window, url, "_blank"); if (isCall || isStr(target) || isStr(features)) { const effFeat = isStr(features) ? features : "width=1024,height=768,resizable=yes"; return nativeOpen.call(window, url, target || "_blank", effFeat); } if (url != null && String(url) !== "") { openExt(url); return null; } const pl = { location: { href: "" }, closed: false, focus: () => {}, close: () => {} }; const poll = setInterval(() => { if (pl.location.href !== "") { clearInterval(poll); if (pl.location.href.includes("/call/") || pl.location.href.includes("call_id")) { nativeOpen.call(window, pl.location.href, target || "_blank", "width=1024,height=768,resizable=yes"); } else { openExt(pl.location.href); } } }, 0); setTimeout(() => clearInterval(poll), 1000); return pl; }; })();'
     new_rec = 'r.ipcRenderer.sendToHost("inject-js-unsafe",' + json.dumps(shim) + ',w.notificationsClassDefinition,b.screenShareJs);'
     rec = rec.replace(old_rec, new_rec)
     files_data['webview/recipe.js'] = rec.encode('utf-8')
@@ -145,4 +152,4 @@ if __name__ == '__main__':
         with open(sys.argv[2], encoding='utf-8') as f:
             patch_asar(sys.argv[1], replace_colors(json.load(f)))
     else:
-        patch_asar(sys.argv[1], fix_calls)
+        patch_asar(sys.argv[1], fix_popups)
